@@ -22,4 +22,4 @@ Start with the [vision](docs/vision.md) and [behavior specification](docs/specif
 - Follow the [test plan](docs/testing.md). Report what ran, what passed and what remains unverified. Do not claim desktop or hardware coverage from a build alone.
 - Keep changes scoped to the current [milestone](docs/roadmap.md). Do not commit the original binary, its assets, credentials, private machine details or unsanitized test logs.
 
-There are no build or test commands at this stage. Document the first working commands alongside the build system.
+Use the [build and test commands](README.md#build-and-test). Keep the recording dialog test separate from the real power adapter.

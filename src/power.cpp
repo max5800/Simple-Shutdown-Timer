@@ -89,7 +89,8 @@ std::wstring request_power(Action action) {
             return failure(L"Windows rejected the request. Check your power settings.", GetLastError());
         }
     } else {
-        // No force flags: applications may block the transition to protect unsaved work.
+        // This is an interactive desktop application, not a remote shutdown service.
+        // ExitWindowsEx permits a local power-off without forcing applications to exit.
         const UINT flags = action == Action::Reboot ? EWX_REBOOT : EWX_POWEROFF;
         if (!ExitWindowsEx(flags, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED)) {
             return failure(L"Windows rejected the request. Check for a pending shutdown or restart.",

@@ -29,10 +29,10 @@ struct Recorder {
 };
 
 void duration_fields() {
-    CHECK(parse_duration(L"", L"45", L"") == 2700);
-    CHECK(parse_duration(L"1", L"2", L"3") == 3723);
-    CHECK(parse_duration(L"", L"", L"01") == 1);
-    CHECK(parse_duration(L"99", L"59", L"59") == 359999);
+    CHECK(parse_duration(L"", L"45", L"") == 2700u);
+    CHECK(parse_duration(L"1", L"2", L"3") == 3723u);
+    CHECK(parse_duration(L"", L"", L"01") == 1u);
+    CHECK(parse_duration(L"99", L"59", L"59") == 359999u);
     CHECK(!parse_duration(L"", L"", L""));
     CHECK(!parse_duration(L"00", L"0", L""));
     CHECK(!parse_duration(L"100", L"", L""));
@@ -74,7 +74,7 @@ void checked_deadline() {
     CHECK(!timer.start({Action::Shutdown, 1}, limit - 999));
     CHECK(!timer.running());
     CHECK(timer.start({Action::Shutdown, 1}, limit - 1000));
-    CHECK(timer.remaining(limit - 1) == 1);
+    CHECK(timer.remaining(limit - 1) == 1u);
     CHECK(!timer.expire(timer.generation(), limit - 1));
     CHECK(timer.expire(timer.generation(), limit) == Action::Shutdown);
 }
@@ -89,10 +89,10 @@ void one_shot() {
     CHECK(timer.running());
     CHECK(!timer.start({Action::Reboot, 1}, start + 1));
     CHECK(timer.generation() == id);
-    CHECK(timer.remaining(start) == 359999);
-    CHECK(timer.remaining(start + 999) == 359999);
+    CHECK(timer.remaining(start) == 359999u);
+    CHECK(timer.remaining(start + 999) == 359999u);
     CHECK(timer.remaining(start + 1000) == 359998);
-    CHECK(timer.remaining(deadline - 1) == 1);
+    CHECK(timer.remaining(deadline - 1) == 1u);
     recorder.tick(timer, id, deadline - 1);
     CHECK(recorder.actions.empty());
     CHECK(timer.remaining(deadline) == 0);
@@ -110,7 +110,7 @@ void cancellation_and_restart() {
     Recorder recorder;
     CHECK(timer.start({Action::Logoff, 1}, 0));
     const auto first = timer.generation();
-    CHECK(timer.remaining(999) == 1);
+    CHECK(timer.remaining(999) == 1u);
     CHECK(timer.stop());
     CHECK(!timer.stop());
     CHECK(timer.remaining(999) == 0);

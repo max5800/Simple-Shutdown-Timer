@@ -7,6 +7,18 @@ Reference: PcWinTech **1.1.2**. These sources document the interface; they do no
 - The [publisher's screenshot](https://www.pcwintech.com/files/simpleshutdowntimer.png) shows three time fields, **Start**, and an action list in this order: Logoff, Reboot, Shutdown, Hibernate, Sleep. Shutdown is selected in the image.
 - The [publisher's description](https://www.pcwintech.com/simple-shutdown-timer) describes stopping a countdown and two command-line forms: `SimpleShutdownTimer.exe 02:30:00` starts a two-hour, thirty-minute countdown; `SimpleShutdownTimer.exe /sleepnow` requests immediate standby without a countdown or icon. These are reference examples, not instructions to run on a working PC.
 
+## Reference identification
+
+The publisher's [portable archive](https://www.pcwintech.com/files/setups/simple_shutdown_timer_setup_v1.1.2.zip) contains a 32-bit `SimpleShutdownTimer.exe`, file version `1.01.0002`, SHA-256 `10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0`. This is a static identification of the sample, not a runtime test or a safety certification.
+
+## Prototype choices pending comparison
+
+These choices are **not observations of the original**. Revisit them during M0:
+
+- Minimize to the taskbar. Closing the dialog or pressing Escape cancels the pending run and exits. Stopping keeps the window open and restores the original duration. Each instance owns only its own countdown.
+- Empty fields count as zero. Each field accepts at most two ASCII digits for a valid start; minutes and seconds must be below 60. Reject invalid input instead of truncating or normalizing it.
+- Pause elapsed time during system sleep and hibernation to avoid a shutdown immediately on wake. Use strict `HH:MM:SS` and the literal `/sleepnow` as the only CLI forms.
+
 ## Requirements for this project
 
 These are acceptance criteria, not claims about the old executable.

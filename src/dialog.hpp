@@ -8,6 +8,7 @@ struct Dialog {
     Timer timer;
     std::uint64_t (*clock_ms)();
     std::optional<Request> initial;
+    void (*show_error)(HWND, const wchar_t*);
     std::uint32_t original = 0;
     std::uint32_t shown = 0;
     bool dispatching = false;

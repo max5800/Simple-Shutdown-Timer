@@ -1,6 +1,6 @@
 # Roadmap
 
-The project is at **M0**. These are completion criteria, not completed milestones or release dates. Track individual work items in GitHub Issues as each milestone starts.
+**M0 remains open.** A prototype is being tested in parallel; the [provisional choices](specification.md#prototype-choices-pending-comparison) are not a compatibility claim. These are completion criteria, not completed milestones or release dates. Track individual work items in GitHub Issues as each milestone starts.
 
 | Milestone | Done when |
 | --- | --- |

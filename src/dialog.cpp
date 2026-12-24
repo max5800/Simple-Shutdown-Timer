@@ -16,9 +16,11 @@ constexpr Choice choices[] = {
     {L"Hibernate", Action::Hibernate}, {L"Sleep", Action::Sleep}
 };
 
+#ifndef SST_TEST_DIALOG
 void report(HWND window, const wchar_t* message) {
     MessageBoxW(window, message, title, MB_OK | MB_ICONERROR);
 }
+#endif
 
 void show_duration(HWND window, std::uint32_t seconds) {
     SetDlgItemInt(window, IDC_HOURS, seconds / 3600, FALSE);
@@ -98,7 +100,7 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
             if (IsIconic(window)) {
                 ShowWindow(window, SW_RESTORE);
             }
-            report(window, error.c_str());
+            state.show_error(window, error.c_str());
         }
         show_duration(window, state.original);
         editing(window, true);
@@ -122,7 +124,7 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         }
         SendDlgItemMessageW(window, IDC_ACTION, CB_SETCURSEL, 2, 0);
         if (state.initial && !start(window, state, *state.initial)) {
-            report(window, L"Could not start the countdown.");
+            state.show_error(window, L"Could not start the countdown.");
             EndDialog(window, 1);
         }
         return TRUE;
@@ -144,10 +146,10 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                 stop(window, *state);
             } else if (const auto request = read_request(window)) {
                 if (!start(window, *state, *request)) {
-                    report(window, L"Could not start the countdown.");
+                    state->show_error(window, L"Could not start the countdown.");
                 }
             } else {
-                report(window, L"Enter a nonzero duration. Hours: 0-99. Minutes and seconds: 0-59.");
+                state->show_error(window, L"Enter a nonzero duration. Hours: 0-99. Minutes and seconds: 0-59.");
             }
             return TRUE;
         }
@@ -176,13 +178,13 @@ std::uint64_t awake_ms() {
 }
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int) {
     int count = 0;
     auto** args = CommandLineToArgvW(GetCommandLineW(), &count);
     if (!args) {
         return 1;
     }
-    sst::Dialog state{{}, awake_ms, std::nullopt};
+    sst::Dialog state{{}, awake_ms, std::nullopt, sst::report};
     if (count == 2) {
         state.initial = sst::parse_argument(args[1]);
     }

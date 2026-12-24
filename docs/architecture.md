@@ -21,4 +21,4 @@ Keep the pending action inside the process. Do not queue a timed shutdown with W
 - **Stop:** invalidate the active run before showing success. A pending notification from that run can no longer dispatch anything.
 - **Expiry:** for the current run only, commit once before calling the adapter. A duplicate notification or a late Stop cannot issue another request or claim to undo the first one. Return to idle with a visible error if the request fails.
 
-The [reference study](specification.md#questions-for-the-reference-run-m0) must settle suspended-time semantics before selecting the Windows clock and resume handling. Monotonicity alone does not answer whether time asleep counts.
+The [reference study](specification.md#questions-for-the-reference-run-m0) will check the original’s suspended-time semantics. The prototype uses `QueryUnbiasedInterruptTime` so suspended time is excluded. This is a conservative choice, not a compatibility claim.

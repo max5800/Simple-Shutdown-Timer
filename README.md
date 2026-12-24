@@ -6,7 +6,25 @@ Set hours, minutes and seconds. Choose an action. Press **Start**. Minimize the 
 
 That's the whole interaction we want to preserve. The target is a single portable Windows executable with native controls, no installer required and no background service.
 
-**Status: design and reference research.** There is no build to download yet. This is an independent reimplementation, not an official update or a distribution of the original program.
+**Status: prototype, not a release.** Windows desktop validation and comparison with the original are still in progress. This is an independent reimplementation, not an official update or a distribution of the original program.
+
+## Build and test
+
+Use Visual Studio 2022 with **Desktop development with C++**, the Windows SDK and CMake 3.21 or newer. From a developer shell in the project root:
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The application is `build/Release/SimpleShutdownTimer.exe`. Only this executable is intended for distribution. CTest runs separate binaries: the dialog test records requests instead of calling Windows power APIs. The portable core and simulated OS tests also build on Linux with `cmake -S . -B build && cmake --build build && ctest --test-dir build`.
+
+## Using the prototype
+
+Choose **Logoff**, **Reboot**, **Shutdown** (default), **Hibernate** or **Sleep**. Use up to 99 hours, 59 minutes and 59 seconds. Minimize to the taskbar; restore and press **Stop** to cancel. Closing the window cancels a pending countdown. Time asleep does not count towards the duration.
+
+**The application issues real system requests. Save your work first.** Windows may deny or delay a request. Stop cannot withdraw a request already sent to Windows. For an immediate action, the exact argument `/sleepnow` requests sleep without a countdown. A single `HH:MM:SS` argument starts a shutdown countdown automatically. Do not use the application itself for automated tests on a working desktop.
 
 ## Project guide
 

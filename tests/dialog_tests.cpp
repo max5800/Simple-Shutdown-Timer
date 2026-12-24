@@ -11,6 +11,7 @@ namespace {
 using namespace sst;
 std::uint64_t now_ms = 100;
 std::vector<Action> requests;
+int errors = 0;
 constexpr UINT run_tests = WM_APP + 1;
 
 // A nonzero process exit identifies the failed line even in a GUI-subsystem build.
@@ -45,6 +46,12 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
     CHECK(text(window, IDC_START) == L"Start");
     CHECK(SendDlgItemMessageW(window, IDC_ACTION, CB_GETCOUNT, 0, 0) == 5);
     CHECK(SendDlgItemMessageW(window, IDC_ACTION, CB_GETCURSEL, 0, 0) == 2);
+    for (const auto* invalid : {L"0", L"60", L"abc", L"12345", L"-1"}) {
+        CHECK(SetDlgItemTextW(window, IDC_SECONDS, invalid));
+        const int before = errors;
+        click();
+        CHECK(errors == before + 1 && !state.timer.running() && requests.empty());
+    }
     CHECK(SetDlgItemTextW(window, IDC_SECONDS, L"5"));
     click();
     CHECK(state.timer.running());
@@ -87,8 +94,8 @@ std::wstring sst::request_power(Action action) {
     return {};
 }
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    Dialog state{{}, [] { return now_ms; }, std::nullopt};
+int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int) {
+    Dialog state{{}, [] { return now_ms; }, std::nullopt, [](HWND, const wchar_t*) { ++errors; }};
     for (int i = 0; i < 2; ++i) {
         CHECK(DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_TIMER), nullptr, exercise,
                               reinterpret_cast<LPARAM>(&state)) == 0);
