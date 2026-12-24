@@ -12,6 +12,8 @@ using namespace sst;
 std::uint64_t now_ms = 100;
 std::vector<Action> requests;
 int errors = 0;
+std::wstring clipboard;
+HWND during_call = nullptr;
 constexpr UINT run_tests = WM_APP + 1;
 
 // A nonzero process exit identifies the failed line even in a GUI-subsystem build.
@@ -52,7 +54,28 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
         click();
         CHECK(errors == before + 1 && !state.timer.running() && requests.empty());
     }
-    CHECK(SetDlgItemTextW(window, IDC_SECONDS, L"5"));
+    const auto field = GetDlgItem(window, IDC_SECONDS);
+    CHECK(SetDlgItemTextW(window, IDC_SECONDS, L"0"));
+    SendMessageW(field, EM_SETSEL, 0, -1);
+    clipboard = L"5\r\n00";
+    SendMessageW(field, WM_PASTE, 0, 0);
+    CHECK(text(window, IDC_SECONDS) == L"0");
+    clipboard = L"5";
+    SendMessageW(field, WM_PASTE, 0, 0);
+    CHECK(text(window, IDC_SECONDS) == L"5");
+    click();
+    CHECK(state.timer.running());
+    SetFocus(field);
+    MSG key{};
+    key.hwnd = field;
+    key.message = WM_KEYDOWN;
+    key.wParam = VK_RETURN;
+    key.lParam = 1;
+    route_message(window, key);
+    CHECK(!state.timer.running());
+    key.lParam = (1L << 30) | 1;
+    route_message(window, key);
+    CHECK(!state.timer.running() && requests.empty());
     click();
     CHECK(state.timer.running());
     const auto old_id = static_cast<UINT_PTR>(state.timer.generation());
@@ -84,22 +107,42 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
         CHECK(requests.size() == i + 1 && requests.back() == choices[i]);
         CHECK(!state.timer.running() && IsWindowEnabled(GetDlgItem(window, IDC_ACTION)));
     }
+    const int before = errors;
+    click();
+    during_call = window;
+    ShowWindow(window, SW_MINIMIZE);
+    now_ms += 5000;
+    tick(static_cast<UINT_PTR>(state.timer.generation()));
+    during_call = nullptr;
+    CHECK(requests.size() == 6 && errors == before + 1);
+    CHECK(IsWindowVisible(window) && !IsIconic(window) && !state.timer.running());
+    CHECK(!state.dispatching && text(window, IDC_START) == L"Start");
     SendMessageW(window, WM_CLOSE, 0, 0);
     return TRUE;
 }
 } // namespace
 
+std::wstring sst::paste_text(HWND) { return clipboard; }
+
 std::wstring sst::request_power(Action action) {
     requests.push_back(action);
+    if (during_call) {
+        auto& state = *reinterpret_cast<Dialog*>(GetWindowLongPtrW(during_call, DWLP_USER));
+        CHECK(state.dispatching && !state.timer.running());
+        SendMessageW(during_call, WM_COMMAND, IDC_START, 0);
+        SendMessageW(during_call, WM_CLOSE, 0, 0);
+        SendMessageW(during_call, WM_TIMER, static_cast<UINT_PTR>(state.timer.generation()), 0);
+        CHECK(IsWindow(during_call) && !state.timer.running());
+        return L"Simulated power failure";
+    }
     return {};
 }
 
 int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int) {
     Dialog state{{}, [] { return now_ms; }, std::nullopt, [](HWND, const wchar_t*) { ++errors; }};
     for (int i = 0; i < 2; ++i) {
-        CHECK(DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_TIMER), nullptr, exercise,
-                              reinterpret_cast<LPARAM>(&state)) == 0);
-        CHECK(requests.size() == 5);
+        CHECK(run_dialog(instance, exercise, state) == 0);
+        CHECK(requests.size() == 6);
         state.initial = parse_argument(L"02:30:00");
         CHECK(state.initial.has_value());
     }

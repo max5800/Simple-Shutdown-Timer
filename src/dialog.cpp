@@ -3,12 +3,16 @@
 #include "resource.h"
 
 #include <shellapi.h>
+#include <commctrl.h>
+#include <algorithm>
 #include <array>
 #include <string>
 
 namespace sst {
 namespace {
+#ifndef SST_TEST_DIALOG
 constexpr wchar_t title[] = L"Simple Shutdown Timer";
+#endif
 constexpr std::array fields{IDC_HOURS, IDC_MINUTES, IDC_SECONDS};
 struct Choice { const wchar_t* name; Action action; };
 constexpr Choice choices[] = {
@@ -21,6 +25,25 @@ void report(HWND window, const wchar_t* message) {
     MessageBoxW(window, message, title, MB_OK | MB_ICONERROR);
 }
 #endif
+
+LRESULT CALLBACK field_proc(HWND field, UINT message, WPARAM wparam, LPARAM lparam,
+                            UINT_PTR id, DWORD_PTR) {
+    if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(field, field_proc, id);
+    } else if (message == WM_PASTE) {
+        if (GetWindowLongPtrW(field, GWL_STYLE) & ES_READONLY) {
+            return 0;
+        }
+        // A single-line edit can silently discard everything after a newline.
+        const auto text = paste_text(field);
+        if (text.empty() || text.size() > 2 || text.find_first_not_of(L"0123456789") != std::wstring::npos) {
+            MessageBeep(MB_ICONWARNING);
+            return 0;
+        }
+        return SendMessageW(field, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(text.c_str()));
+    }
+    return DefSubclassProc(field, message, wparam, lparam);
+}
 
 void show_duration(HWND window, std::uint32_t seconds) {
     SetDlgItemInt(window, IDC_HOURS, seconds / 3600, FALSE);
@@ -110,22 +133,82 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
 }
 } // namespace
 
+#ifndef SST_TEST_DIALOG
+std::wstring paste_text(HWND field) {
+    if (!OpenClipboard(field)) {
+        return {};
+    }
+    wchar_t buffer[3]{};
+    if (const auto data = GetClipboardData(CF_UNICODETEXT)) {
+        const auto capacity = GlobalSize(data) / sizeof(wchar_t);
+        if (const auto* text = static_cast<const wchar_t*>(GlobalLock(data))) {
+            for (std::size_t i = 0; i < capacity && i < std::size(buffer); ++i) {
+                if (!text[i]) {
+                    std::copy_n(text, i, buffer);
+                    break;
+                }
+            }
+            GlobalUnlock(data);
+        }
+    }
+    CloseClipboard();
+    return buffer;
+}
+#endif
+
+void route_message(HWND window, MSG& message) {
+    if (message.message == WM_KEYDOWN && message.wParam == VK_RETURN &&
+        (message.lParam & (1L << 30)) != 0) {
+        return;
+    }
+    if (!IsDialogMessageW(window, &message)) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+}
+
+int run_dialog(HINSTANCE instance, DLGPROC procedure, Dialog& state) {
+    const HWND window = CreateDialogParamW(instance, MAKEINTRESOURCEW(IDD_TIMER), nullptr,
+                                          procedure, reinterpret_cast<LPARAM>(&state));
+    if (!IsWindow(window)) {
+        return 1;
+    }
+    ShowWindow(window, SW_SHOWNORMAL);
+    MSG message{};
+    while (IsWindow(window)) {
+        const auto result = GetMessageW(&message, nullptr, 0, 0);
+        if (result <= 0) {
+            state.timer.stop();
+            DestroyWindow(window);
+            return result == 0 ? 0 : 1;
+        }
+        route_message(window, message);
+    }
+    return 0;
+}
+
 INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == WM_INITDIALOG) {
         auto& state = *reinterpret_cast<Dialog*>(lparam);
         SetWindowLongPtrW(window, DWLP_USER, lparam);
+        for (const int id : fields) {
+            if (!SetWindowSubclass(GetDlgItem(window, id), field_proc, 1, 0)) {
+                DestroyWindow(window);
+                return TRUE;
+            }
+        }
         show_duration(window, 0);
         for (const auto& choice : choices) {
             if (SendDlgItemMessageW(window, IDC_ACTION, CB_ADDSTRING, 0,
                                     reinterpret_cast<LPARAM>(choice.name)) < 0) {
-                EndDialog(window, 1);
+                DestroyWindow(window);
                 return TRUE;
             }
         }
         SendDlgItemMessageW(window, IDC_ACTION, CB_SETCURSEL, 2, 0);
         if (state.initial && !start(window, state, *state.initial)) {
             state.show_error(window, L"Could not start the countdown.");
-            EndDialog(window, 1);
+            DestroyWindow(window);
         }
         return TRUE;
     }
@@ -160,7 +243,7 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     case WM_CLOSE:
         if (!state->dispatching) {
             stop(window, *state);
-            EndDialog(window, 0);
+            DestroyWindow(window);
         }
         return TRUE;
     }
@@ -201,8 +284,6 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
         }
         return 0;
     }
-    const auto result = DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_TIMER), nullptr,
-                                        sst::dialog_proc, reinterpret_cast<LPARAM>(&state));
-    return result == 0 ? 0 : 1;
+    return sst::run_dialog(instance, sst::dialog_proc, state);
 }
 #endif
