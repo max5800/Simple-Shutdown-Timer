@@ -6,7 +6,9 @@ Set hours, minutes and seconds. Choose an action. Press **Start**. Minimize the 
 
 That's the whole interaction we want to preserve. The target is a single portable Windows executable with native controls, no installer required and no background service.
 
-**Status: prototype, not a release.** Windows desktop validation and comparison with the original are still in progress. This is an independent reimplementation, not an official update or a distribution of the original program.
+**Status: prototype, not a release.** Desktop validation is incomplete and the runtime comparison with the original is blocked. This is an independent reimplementation, not an official update or a distribution of the original program.
+
+[Validation notes](docs/validation.md) distinguish tests of this prototype from the blocked comparison with the original.
 
 ## Build and test
 

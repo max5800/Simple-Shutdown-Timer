@@ -4,13 +4,13 @@ This is a plan, not a record of passing tests. Use the IDs in the [specification
 
 ## Reference protocol
 
-Use a disposable, isolated Windows VM with a clean snapshot, no personal data, no shared folders and no active work. Record the publisher URL, reference version, file hash, Windows edition/build and display scaling. Run the original as a standard user. Treat even invalid inputs as capable of triggering an immediate action.
+Use a disposable, isolated Windows VM with a clean snapshot, no personal data, no shared folders and no active work. Record the publisher URL, reference version, file hash, Windows edition/build and display scaling. Only run a trusted, cleared reference as a standard user. The [current sample is blocked](specification.md#reference-identification); do not retry it or weaken protection. Treat even invalid inputs as capable of triggering an immediate action.
 
 Work through the [M0 cases](specification.md#questions-for-the-reference-run-m0) one at a time. Capture exact steps, initial state and result. Use an external observer for actions that end the session. Revert to the snapshot between disruptive cases. Keep only sanitized observations in the repository. Repeat the same cases against the new executable under matching conditions.
 
 ## Automated checks
 
-On every push and pull request, plan for Windows CI with MSVC Debug and Release builds, unit tests, static analysis and a compatible AddressSanitizer build. Inspect release imports for unexpected runtime dependencies. Use a fake clock and a recording adapter, never live OS power actions. A hosted runner is not evidence of Windows desktop compatibility.
+Windows CI builds MSVC Debug with static analysis, Release with import inspection, and RelWithDebInfo with AddressSanitizer on pushes and pull requests. Inspect release imports for unexpected runtime dependencies. Use a fake clock and a recording adapter, never live OS power actions. A hosted runner is not evidence of Windows desktop compatibility.
 
 | Case | Expected result |
 | --- | --- |

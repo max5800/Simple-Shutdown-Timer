@@ -9,7 +9,9 @@ Reference: PcWinTech **1.1.2**. These sources document the interface; they do no
 
 ## Reference identification
 
-The publisher's [portable archive](https://www.pcwintech.com/files/setups/simple_shutdown_timer_setup_v1.1.2.zip) contains a 32-bit `SimpleShutdownTimer.exe`, file version `1.01.0002`, SHA-256 `10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0`. This is a static identification of the sample, not a runtime test or a safety certification.
+The portable archive identified as version 1.1.2 contains a 32-bit `SimpleShutdownTimer.exe`, file version `1.01.0002`, SHA-256 `10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0`. This identifies a specific sample, not a safety certification.
+
+**Reference run blocked.** In an isolated Windows 11 evaluation guest, Microsoft Defender blocked this executable at launch (Windows error 225). The protection settings were left intact. This is not a determination that the file is malicious. Do not disable protection or add exclusions to reproduce the comparison. Treat the runtime questions below as unanswered. Use the published screenshot and description for now.
 
 ## Prototype choices pending comparison
 
