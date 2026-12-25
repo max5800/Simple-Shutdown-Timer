@@ -1,0 +1,45 @@
+name: Verify release downloads
+on:
+  workflow_dispatch:
+    inputs:
+      exe_id:
+        description: GitHub asset ID for SimpleShutdownTimer.exe
+        required: true
+        type: string
+      sums_id:
+        description: GitHub asset ID for SHA256SUMS
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download and check both assets without launching the timer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXE_ID: ${{ inputs.exe_id }}
+          SUMS_ID: ${{ inputs.sums_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          $assets = @{'SimpleShutdownTimer.exe' = $env:EXE_ID; 'SHA256SUMS' = $env:SUMS_ID}
+          foreach ($name in $assets.Keys) {
+            $id = $assets[$name]
+            if ($id -notmatch '^[1-9][0-9]{0,19}$') { throw 'Expected a numeric asset ID.' }
+            $path = Join-Path $dir.FullName $name
+            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$id"
+            $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/octet-stream' }
+            Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $path
+            Write-Host "$name SHA-256: $((Get-FileHash -LiteralPath $path).Hash)"
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          $tools = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64" | Sort-Object FullName -Descending | Select-Object -First 1
+          $env:PATH = "$($tools.FullName);$env:PATH"
+          ./scripts/Package.ps1 -OutputDir $dir.FullName -Verify

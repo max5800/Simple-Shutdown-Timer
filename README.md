@@ -6,7 +6,11 @@ Set hours, minutes and seconds. Choose an action. Press **Start**. Minimize the 
 
 That's the whole interaction we want to preserve. The timer is a single portable Windows executable with native controls, no installer required and no background service.
 
-**Windows x64 candidate, not a release.** This is an independent reimplementation, not affiliated with or endorsed by PcWinTech. It does not include the original program. See the [validation notes](docs/validation.md) for results by build and remaining gaps.
+**[Download v1.0.0 for Windows x64](https://github.com/max5800/Simple-Shutdown-Timer/releases/tag/v1.0.0)** · 142 KiB · portable · unsigned
+
+Choose `SimpleShutdownTimer.exe` under **Assets**. Only the EXE is needed. See the [release notes](docs/release-notes.md) for the checksum, tested systems and limitations.
+
+This is an independent reimplementation, not affiliated with or endorsed by PcWinTech. It does not include the original program. See the [validation notes](docs/validation.md) for results by build and remaining gaps.
 
 ## Using the timer
 
@@ -41,7 +45,7 @@ The application is `build/Release/SimpleShutdownTimer.exe`. The executable is th
 - [Architecture](docs/architecture.md) — why C++20 and Win32, and how cancellation works.
 - [Test plan](docs/testing.md) — from simulated time to real Windows power transitions.
 - [Roadmap](docs/roadmap.md) — what must be true before each milestone is complete.
-- [Draft release notes](docs/release-notes.md) — usage, changes and limitations.
+- [Release notes](docs/release-notes.md) — usage, changes and limitations.
 - [Release checks](docs/release.md) — packaging, verification and manual approval.
 
 Read [AGENTS.md](AGENTS.md) before contributing with a coding agent. The [MIT license](LICENSE) covers our work, not the original program or third-party components.

@@ -17,8 +17,10 @@ Release uses the static MSVC runtime (`/MT`). Packaging requires a new output di
 ## Release decision
 
 1. Compare the final commit with the [candidate record](validation.md#msvc-candidate-100), including the workflow, build flags, SDK and compiler. Review both push and pull-request results, including the damaged-checksum negative control. Resolve any changed bytes with a new record and desktop pass, not by editing the expected hash.
-2. Recheck the [milestones](roadmap.md), independent review, open risks and [draft notes](release-notes.md). Use only inspected dialog crops, never a desktop capture. Check the original credit, scope of MIT, support limits and exact unsigned status. Do not describe a checksum as a signature.
+2. Recheck the [milestones](roadmap.md), independent review, open risks and [release notes](release-notes.md). Use only inspected dialog crops, never a desktop capture. Check the original credit, scope of MIT, support limits and exact unsigned status. Do not describe a checksum as a signature.
 3. Keep the candidate separate from any release. A merge decision is not permission to tag or publish. After approval of the integrated commit and exact files, create the annotated `v1.0.0` tag on that commit and prepare a draft release with the reviewed notes and two files. Download both into a fresh directory, run `-Verify` there from the trusted checkout and compare the SHA-256 with the approved record again before publication. Verify the public download after publication. If it differs, withdraw it and investigate; never silently replace a version.
+
+The manual **Verify release downloads** workflow runs `-Verify` on a fresh Windows runner. Dispatch it at the approved tag using the two numeric asset IDs from the release. Compare both logged SHA-256 values with the reviewed files. It has read-only access and does not publish or execute the EXE. Check the release ID, tag target and asset names independently before dispatch.
 
 ## Updating or rolling back
 
