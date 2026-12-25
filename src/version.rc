@@ -1,0 +1,34 @@
+#define SST_STRING_IMPL(x) #x
+#define SST_STRING(x) SST_STRING_IMPL(x)
+#define SST_VERSION SST_STRING(SST_MAJOR.SST_MINOR.SST_PATCH)
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+1 VERSIONINFO
+ FILEVERSION SST_MAJOR,SST_MINOR,SST_PATCH,0
+ PRODUCTVERSION SST_MAJOR,SST_MINOR,SST_PATCH,0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Simple Shutdown Timer"
+            VALUE "FileVersion", SST_VERSION
+            VALUE "LegalCopyright", "Copyright (c) 2026 Simple Shutdown Timer contributors"
+            VALUE "OriginalFilename", "SimpleShutdownTimer.exe"
+            VALUE "ProductName", "Simple Shutdown Timer"
+            VALUE "ProductVersion", SST_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
+
+1 RCDATA "../LICENSE"

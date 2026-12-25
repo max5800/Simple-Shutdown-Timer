@@ -1,15 +1,15 @@
-# Roadmap
+# First release: v1.0.0
 
-**M0 remains open.** A prototype is being tested in parallel; the [provisional choices](specification.md#prototype-choices-pending-comparison) are not a compatibility claim. These are completion criteria, not completed milestones or release dates. Track individual work items in GitHub Issues as each milestone starts.
+One target, not a series of intermediate releases. Acceptance applies to the [specified behavior](specification.md), not to unverified details of the original. The [build record](validation.md) separates earlier observations from candidate results.
 
-| Milestone | Done when |
-| --- | --- |
-| M0 · Reference study | Run the [reference protocol](testing.md#reference-protocol). Document minimize, restore, close, input limits, cancellation, CLI and resume behavior in the [specification](specification.md). Resolve or explicitly flag any differences before implementing the affected behavior. |
-| M1 · Foundation | A clean checkout builds with MSVC in Debug and Release. Document build and test commands. CI runs non-disruptive checks. Confirm the project license before accepting code contributions. |
-| M2 · Countdown | Input validation, deadline calculation, cancellation, restart and one-shot dispatch pass deterministic tests with no real OS actions. |
-| M3 · Native dialog | The compact Win32 layout works with keyboard input and display scaling. Minimize, restore and Stop pass the chosen reference cases using a recording adapter. |
-| M4 · Windows integration | Connect the five actions and the two documented CLI forms. Verify failures and real transitions in isolated test environments. |
-| M5 · Validation | Compare the candidate with the reference, run the [desktop and hardware matrix](testing.md#desktop-and-hardware-matrix), record gaps and resolve safety failures. |
-| v1.0.0 · First release | Publish the verified portable EXE, checksum, usage notes, screenshots of the new application, tested Windows versions and known limitations. Credit the original author and link the evidence. |
+| Work item | Exit criterion | Status in this change |
+| --- | --- | --- |
+| M0 · #3 | Identify the reference, compare interactions and explain differences and unknowns. | [Bounded comparison](specification.md#reference-comparison-m0) complete; no claim of identical behavior. |
+| M1 · #4 | MSVC Debug, analysis, Release, imports and sanitizer checks. License decision. | MIT for this implementation. Check the CI jobs on the reviewed commit. |
+| M2 · #5 | Deterministic validation, deadline, Stop, restart and at-most-once dispatch. | Require portable tests and a recording dialog; no live power requests in CI. |
+| M3 · #6 | Compact dialog, keyboard, accessibility, recovery and 100–200% scaling. | Close hides, not cancels. Require Stop, explicit exit and safe fallback checks. |
+| M4 · #7 | Five actions, both CLI modes, OS failures and unsaved work. | Record live transitions separately from simulated API calls. |
+| M5 · #8 | Test the exact x64 EXE on Windows 11 and 10; distinguish hardware gaps. | Require the [matrix](testing.md#desktop-and-hardware-matrix) and independent review. |
+| v1.0.0 · #9 | Audited single EXE, SHA-256, usage, credit, screenshots, support limits and release notes. | [Manual release process](release.md); no automatic tag or publication. |
 
-A successful build alone does not complete M5. Start with the smallest meaningful comparison: start a countdown, minimize it, restore it, press Stop and wait past the original deadline.
+Unintended actions, failed cancellation, duplicate dispatch or an inaccessible running countdown block shipment. Unknown reference details do not override those constraints.

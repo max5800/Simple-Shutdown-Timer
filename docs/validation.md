@@ -1,6 +1,12 @@
-# Prototype validation
+# Validation by build
 
-These are results for three development builds, **not release approval**. The [original executable did not run in our lab](specification.md#reference-identification). Our desktop measurements describe this project only. Third-party reports are identified separately.
+**Not release approval.** Historical measurements below are tied to the named builds. In particular, closing, Escape, relaunch and Stop changed after the third development build. Do not use the historical outcomes as instructions for the new timer.
+
+## Reference comparison
+
+The initial launch failed. Later, a separate modified Windows 11 evaluation guest yielded limited standard-account observations for the [identified reference](specification.md#reference-identification). This was not an unmodified environment or a safety clearance. The [comparison and decisions](specification.md#reference-comparison-m0) distinguish setting text and sending window messages from typing, clicking an icon or observing a completed power transition. No additional reference run is required for this baseline.
+
+The 13 field cases included blank, malformed, signed, overflowing and valid values. In the 90-second case Stop left 89 seconds after the first tick. Two hidden runs were sampled for 45 and 90 seconds. A second plain launch exited without revealing the first window. Four command lines were observed with the main form; the separate immediate-sleep trial ended without evidence identifying the power state. Neither full parity nor safety of the reference is claimed.
 
 ## First desktop build (24 December 2026)
 
@@ -38,7 +44,7 @@ On 25 December 2026 the same original EXE identified in the [specification](spec
 
 - After verifying the Microsoft signature on the offline update, Defender intelligence changed from `1.437.1.0` to `1.467.164.0` (engine `1.1.26110.10`). Real-time protection remained enabled. A custom scan of the EXE and companion DLL from read-only media recorded a **new** detection event for the EXE, `Trojan:Win32/Pomal!rfn`, distinct from the original launch block.
 - ClamAV 1.5.5 with daily database 28221 reported no detections in the portable archive, its EXE or its companion DLL. Neither scan uploaded a sample.
-- **Decision:** keep the reference blocked. Scanner disagreement does not establish a false positive or prove what the executable would do. No exception was added. Do not run this file for the comparison.
+- **Decision:** keep the reference blocked. Scanner disagreement does not establish a false positive or prove what the executable would do. No exception was added in this scan environment. Do not run this file for the comparison.
 
 ## Historical reference evidence
 
@@ -117,10 +123,8 @@ The first two runs resumed after the original wall-clock deadline. The third res
 
 **Close regression.** We reproduced the failure without S4 on an idle dialog. Posting `WM_CLOSE` exited normally. Sending it synchronously from another process destroyed the window but left the process alive after five seconds. A `WM_NULL` message then released it. The close handler could run inside `GetMessage` without ending the wait. The fix posts `WM_QUIT` after successful destruction. The same external observer confirmed process exit for both close methods without another message.
 
-The native test now checks for the quit signal on close and Escape and separately sends a close from another thread. The same signal assertion failed against the earlier dialog and passed against the fix. All three Windows suites passed in the guest. The [pull request](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51776119253) and [push](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51776113202) MSVC workflows for `15b5305` each passed all three suites in all three configurations. The earlier Windows 11, scaling and resource results were not repeated with this EXE.
+At that revision the native test checked for the quit signal on close and Escape and separately sent a close from another thread. The same signal assertion failed against the earlier dialog and passed against the fix. All three Windows suites passed in the guest. The [pull request](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51776119253) and [push](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51776113202) MSVC workflows for `15b5305` each passed all three suites in all three configurations. The earlier Windows 11, scaling and resource results were not repeated with this EXE.
 
 ## Remaining validation
 
-- The [reference study](specification.md#questions-for-the-reference-run-m0) is blocked. Do not infer runtime parity from the matching layout or these tests.
-- The full [desktop and hardware matrix](testing.md#desktop-and-hardware-matrix) remains open: extended resource checks, keyboard coverage at each scale, successful standby and wake, physical hibernation and resume, and running countdowns across those physical transitions. Neither guest offered standby. Logoff and reboot were observed only on Windows 11; hibernation and the unsaved-document case only on Windows 10.
-- Before release, test the exact distribution binary on the target systems, record the running OS revisions and scaling, include a project license and review the [release criteria](testing.md#release-evidence). No release artifact has been approved.
+Pin the actual MSVC candidate and repeat the [desktop checks](testing.md#desktop-and-hardware-matrix). Real standby and resume on supported hardware remain distinct from the virtual S4 trials. Do not infer release readiness from a previous build.

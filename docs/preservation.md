@@ -14,23 +14,21 @@ Our first design test was simple: could someone who remembered that window still
 
 ## What the evidence lets us say
 
-Projects such as [f3decomp](https://f3decomp.com/) can compare compiled machine code a function at a time. Our unit of comparison is a **user action and its observable result**. Our implementation is independent C++20 with a native Win32 dialog. We did not recover the original source code.
+Our unit of comparison is a **user action and its observable result**. We wrote an independent C++20 program with a native Win32 dialog. We did not recover the original source code.
 
-We identified the exact portable sample by version and SHA-256. Its file metadata points to a 32-bit Visual Basic 6 application. We found `Shell_NotifyIconA` and two menu labels, “Show Window” and “Exit”. That makes a notification-area menu a good hypothesis. It still leaves the important question unanswered: what happened when someone pressed Minimize during a countdown?
+The [publisher's description](https://www.pcwintech.com/simple-shutdown-timer) tells us how to start and stop a countdown. The screenshot tells us where to put the button. Neither tells us what happens if someone clicks the little cross in the title bar.
 
-There is a good reason that question is still open. In an isolated guest, Defender blocked the original executable at launch. A subsequent file scan using updated definitions flagged the same file. A second scanner did not. We left protection on, kept the executable out of this project and [recorded both results](validation.md#offline-reference-check). We cannot tell from those results whether the file is malicious or the detection is mistaken.
+Our first attempt to open the original was blocked. We also have partial observations from a standard account in a separate, modified disposable Windows guest. We do not recommend repeating that setup. These notes are evidence about particular interactions, not a safety assessment. The [comparison](specification.md#reference-comparison-m0) separates those observations from the decisions we made where the evidence ran out.
 
-We then compared the download with two archived copies. The ZIP had changed between 2010 and 2013. The timer inside had not. The later package added a companion DLL. That detail matters: text extracted from a public sandbox screenshot mentions that very DLL and registration. A scanner can finish its work even if the program it launched never gets past a startup error. The [archive and sandbox evidence](validation.md#historical-reference-evidence) tells us which bytes survived, not how the timer behaved.
+## The window disappeared. Did the timer stop?
 
-For each feature we separate what the author documented, what we measured and what we chose. Combining those into a compatibility percentage would hide exactly the questions we still need to answer.
+In one earlier observation of the original, the timer showed two minutes and 28 seconds. A close message hid the window. Ninety seconds later the timer showed **58 seconds**. The arithmetic was unremarkable. The missing window mattered.
 
-| Question | Evidence for the original | What we measured or chose for our version |
-| --- | --- | --- |
-| Can I start a shutdown without opening a settings panel? | The screenshot shows the time fields, selected Shutdown and Start. | The three fields and button are in one dialog. No extra confirmation is needed to start a valid countdown. |
-| Does `02:30:00` start by itself? | The author documents automatic start. | Both test desktops showed a running countdown. Stop restored 2 hours and 30 minutes. |
-| Can I come back and stop it? | The author describes cancellation. The exact restore gesture is unknown. | A 75-second countdown continued while minimized. The same dialog showed 72 seconds on return and 75 after Stop. We use the taskbar. |
-| What happens when I close it or put the machine to sleep? | No verified runtime observation. | Closing cancels a pending run. A running timer kept 70 seconds across virtual hibernation. Physical sleep and wake remain untested. |
-| What if another application has unsaved work? | No verified runtime observation. | In a Windows 10 guest, Notepad blocked shutdown. Cancelling in Windows brought the test text back intact. This is not a guarantee for every editor. |
+Starting the original again without arguments did not bring the hidden window back. We cannot say which tray gesture would have done it: the tool had shown the window directly. Our own earlier development build (`15b5305`) went to the other extreme. Close ended the process, and launching twice could give you two independent timers.
+
+The candidate keeps the countdown going after Close, but only hides the window if it can put an icon in the notification area. Otherwise a running timer stays on the taskbar. Click the icon or open the app again and you get the same timer back. If Explorer restarts, the window comes back into view. To cancel and quit, press **Ctrl+Q** in the dialog.
+
+Stop raised a smaller question. Suppose you set a minute and a half and change your mind one second later. The original left `1:29` in the fields. Our old build put `1:30` back. We chose the remaining time for the candidate. You can pick up where you left off without doing the subtraction yourself.
 
 ## Two clicks, two different commands
 
@@ -48,18 +46,18 @@ The recorder exposed a second trap. We supplied the clipboard text through a tes
 
 Most of the work happens without waiting for a real clock. We advance simulated time to one millisecond before a deadline, to the deadline itself and then beyond it. We deliver duplicate notifications and old notifications after a restart. The only output is a list of requested actions. A list of length two where we expect one is a failure, even if a real machine would have disappeared before we could notice.
 
-The first desktop build used `QueryUnbiasedInterruptTime`, which samples at the last system clock tick. The revised build reads Windows' [precise awake-time clock](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-queryunbiasedinterrupttimeprecise). A timer notification is a chance to check the deadline, not proof that another second elapsed. We round the starting instant up and subsequent readings down to whole milliseconds. Converting clock units should never make the countdown shorter.
+The following measurements concern earlier development builds, not the current candidate. The first desktop build used `QueryUnbiasedInterruptTime`, which samples at the last system clock tick. The revised build reads Windows' [precise awake-time clock](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-queryunbiasedinterrupttimeprecise). A timer notification is a chance to check the deadline, not proof that another second elapsed. We round the starting instant up and subsequent readings down to whole milliseconds. Converting clock units should never make the countdown shorter.
 
 For live power tests we moved the observer outside disposable, offline Windows guests. We tested reboot and hibernation with the first build and shutdown with the first two builds. A successful Windows API return tells us only that a request was accepted. A guest reset followed by another boot tells us the machine actually restarted. For hibernation, we left a distinctively titled window open. The hypervisor reported suspension to disk and that same window returned after resuming. That is stronger evidence than seeing a black screen. It still says nothing about standby on a physical laptop.
 
-We then reversed the experiment. Instead of asking the timer to hibernate Windows, we asked Windows to hibernate while the timer was counting down. We left the guest off longer than the entire 75-second countdown. The same timer showed 70 seconds just before hibernation and 70 on return. It counted down to 64, then Stop restored 75.
+We then reversed the experiment. Instead of asking the timer to hibernate Windows, we asked Windows to hibernate while the timer was counting down. We left the guest off longer than the entire 75-second countdown. The same timer showed 70 seconds just before hibernation and 70 on return. It counted down to 64, then Stop restored 75 under the old rule.
 
-The surprise came after the test looked finished. Our observer asked the window to close. The window disappeared, but the process was still there five seconds later. We [reproduced this without hibernating](validation.md#countdown-across-virtual-hibernation). Windows could deliver the close request while the program was waiting for a message, then leave it waiting. We now explicitly tell the message loop to quit. On the repeat run we checked the process handle, not just the empty desktop.
+The surprise came after the test looked finished. Our observer asked the window to close. The window disappeared, but the process was still there five seconds later. Back then, Close was supposed to quit. We reproduced the problem without hibernating. Windows could deliver the close request while the program was waiting for a message, then leave it waiting. The fix explicitly told the message loop to quit on exit. On the repeat run we checked the process handle, not just the empty desktop.
 
-The Notepad experiment illustrates where our responsibility changes. Before the deadline, Stop belongs to the timer. After dispatch, the cancellation we observed belonged to Windows. A timer should never claim to have withdrawn a request it no longer controls.
+In a Windows 10 guest, an unsaved Notepad document blocked a shutdown requested by the first build. Choosing Cancel in Windows brought the test text back intact. That experiment illustrates where our responsibility changes. Before the deadline, Stop belongs to the timer. After dispatch, the cancellation we observed belonged to Windows. A timer should never claim to have withdrawn a request it no longer controls.
 
-## What we would like to settle next
+## What still needs testing
 
-Given a cleared reference, the first experiment costs just over a minute: set 75 seconds on both versions, minimize, restore, press Stop and wait past the original deadline. Record where each window went, how it came back, which values remained and whether anything fired. Repeat for closing the window and for launching a second instance. Only then can we distinguish a faithful match from a choice that merely seemed familiar.
+The next comparison is between the candidate and the [promises we make to its users](testing.md#desktop-and-hardware-matrix). Can someone close the window, lose the tray icon in an Explorer restart, find Stop and cancel before the deadline? Does the same timer come back after sleep on physical hardware? The [test record](validation.md) separates earlier measurements from evidence for the candidate.
 
-The [test record](validation.md) separates builds, measurements and missing evidence. Our standard for preservation is that someone can still change their mind about going to bed. A second click should not get the last word.
+Our standard for preservation is that someone can still change their mind about going to bed. A second click should not get the last word.

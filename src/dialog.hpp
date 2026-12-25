@@ -17,10 +17,13 @@ struct Dialog {
     std::uint64_t (*clock_ms)(bool starting);
     std::optional<Request> initial;
     void (*show_error)(HWND, const wchar_t*);
-    std::uint32_t original = 0;
     std::uint32_t shown = 0;
     bool dispatching = false;
     std::array<bool, 3> rejected_paste{};
+    HANDLE activate = nullptr;
+    UINT shell_restarted = 0;
+    bool hidden = false;
+    bool menu_open = false;
 };
 
 // Only accept the first key-down of Enter, never a keyboard auto-repeat.

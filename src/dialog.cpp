@@ -1,4 +1,5 @@
 #include "dialog.hpp"
+#include "tray.hpp"
 #include "power.hpp"
 #include "resource.h"
 
@@ -106,17 +107,43 @@ bool start(HWND window, Dialog& state, Request request) {
         state.timer.stop();
         return false;
     }
-    state.shown = state.original = request.seconds;
+    state.shown = request.seconds;
     show_duration(window, request.seconds);
     editing(window, false);
     return true;
 }
 
 void stop(HWND window, Dialog& state) {
+    const auto left = state.timer.remaining(state.clock_ms(false));
     if (state.timer.stop()) {
+        state.shown = left;
         KillTimer(window, timer_id(state));
-        show_duration(window, state.original);
+        // Keep the remaining whole seconds, never the original duration.
+        show_duration(window, state.shown);
         editing(window, true);
+    }
+}
+
+void reveal(HWND window, Dialog& state) {
+    if (state.menu_open) {
+        EndMenu();
+    }
+    ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
+    if (state.hidden) {
+        state.hidden = false;
+        remove_icon(window);
+    }
+    SetForegroundWindow(window);
+}
+
+void quit(HWND window, Dialog& state) {
+    stop(window, state);
+    if (state.menu_open) {
+        EndMenu();
+    }
+    // Wake a synchronous exit delivered while the pump is waiting for input.
+    if (DestroyWindow(window)) {
+        PostQuitMessage(0);
     }
 }
 
@@ -138,6 +165,9 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
         SendDlgItemMessageW(window, IDC_START, WM_CANCELMODE, 0, 0);
         EnableWindow(GetDlgItem(window, IDC_START), FALSE);
         SetDlgItemTextW(window, IDC_START, L"...");
+        if (state.hidden) {
+            reveal(window, state);
+        }
         const auto error = request_power(*action);
         if (!error.empty()) {
             if (IsIconic(window)) {
@@ -145,7 +175,8 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
             }
             state.show_error(window, error.c_str());
         }
-        show_duration(window, state.original);
+        // A queued key or button release must not re-arm an expired action.
+        show_duration(window, 0);
         editing(window, true);
         EnableWindow(GetDlgItem(window, IDC_START), TRUE);
         state.dispatching = false;
@@ -177,6 +208,20 @@ std::wstring paste_text(HWND field) {
 #endif
 
 void route_message(HWND window, MSG& message) {
+    if (message.message == WM_KEYDOWN &&
+        ((message.wParam == 'V' && GetKeyState(VK_CONTROL) < 0) ||
+         (message.wParam == VK_INSERT && GetKeyState(VK_SHIFT) < 0))) {
+        for (int id : fields) {
+            if (message.hwnd == GetDlgItem(window, id)) {
+                SendMessageW(message.hwnd, WM_PASTE, 0, 0);
+                return; // Do not generate a second, unchecked WM_CHAR.
+            }
+        }
+    }
+    if (message.message == WM_KEYDOWN && message.wParam == 'Q' && GetKeyState(VK_CONTROL) < 0) {
+        SendMessageW(window, WM_COMMAND, IDM_EXIT, 0);
+        return;
+    }
     if (message.message == WM_KEYDOWN && message.wParam == VK_RETURN &&
         (message.lParam & (1L << 30)) != 0) {
         return;
@@ -187,10 +232,28 @@ void route_message(HWND window, MSG& message) {
     }
 }
 
+namespace {
+constexpr UINT activate_message = WM_APP + 21;
+
+// TrackPopupMenu runs its own message loop. Even then a second launch must
+// reach the UI thread, not wait for the user to dismiss the menu first.
+void CALLBACK activate_dialog(void* context, BOOLEAN) {
+    PostMessageW(static_cast<HWND>(context), activate_message, 0, 0);
+}
+} // namespace
+
 int run_dialog(HINSTANCE instance, DLGPROC procedure, Dialog& state) {
     const HWND window = CreateDialogParamW(instance, MAKEINTRESOURCEW(IDD_TIMER), nullptr,
                                           procedure, reinterpret_cast<LPARAM>(&state));
     if (!IsWindow(window)) {
+        return 1;
+    }
+    HANDLE wait = nullptr;
+    if (state.activate && !RegisterWaitForSingleObject(&wait, state.activate, activate_dialog,
+                                                       window, INFINITE, WT_EXECUTEDEFAULT)) {
+        state.timer.stop();
+        DestroyWindow(window);
+        state.show_error(nullptr, L"Could not set up timer recovery. No new action was scheduled.");
         return 1;
     }
     ShowWindow(window, SW_SHOWNORMAL);
@@ -199,6 +262,9 @@ int run_dialog(HINSTANCE instance, DLGPROC procedure, Dialog& state) {
         const auto result = GetMessageW(&message, nullptr, 0, 0);
         if (result <= 0) {
             state.timer.stop();
+            if (wait) {
+                UnregisterWaitEx(wait, INVALID_HANDLE_VALUE);
+            }
             if (IsWindow(window)) {
                 DestroyWindow(window);
             }
@@ -224,6 +290,10 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                 return TRUE;
             }
         }
+        state.shell_restarted = RegisterWindowMessageW(L"TaskbarCreated");
+        if (const auto menu = GetSystemMenu(window, FALSE)) {
+            AppendMenuW(menu, MF_STRING, IDM_SYSTEM_EXIT, L"Stop and E&xit\tCtrl+Q");
+        }
         show_duration(window, 0);
         for (const auto& choice : choices) {
             if (SendDlgItemMessageW(window, IDC_ACTION, CB_ADDSTRING, 0,
@@ -243,11 +313,60 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     if (!state) {
         return FALSE;
     }
+    if (state->shell_restarted && message == state->shell_restarted && state->hidden) {
+        reveal(window, *state);
+        return TRUE;
+    }
     switch (message) {
+    case activate_message:
+        reveal(window, *state);
+        return TRUE;
+    case WM_DESTROY:
+        if (state->hidden) {
+            state->hidden = false;
+            remove_icon(window);
+        }
+        return FALSE;
+    case WM_SYSCOMMAND:
+        if ((wparam & 0xFFF0) != IDM_SYSTEM_EXIT) {
+            return FALSE;
+        }
+        SendMessageW(window, WM_COMMAND, IDM_EXIT, 0);
+        return TRUE;
+    case tray_message:
+        if (!state->hidden || state->dispatching || state->menu_open || HIWORD(lparam) != 1) {
+            return TRUE;
+        }
+        if (LOWORD(lparam) == WM_CONTEXTMENU) {
+            state->menu_open = true;
+            const auto command = tray_menu(window, state->timer.running(), wparam);
+            state->menu_open = false;
+            if (command && state->hidden && IsWindow(window)) {
+                SendMessageW(window, WM_COMMAND, command, 0);
+            }
+        } else if (LOWORD(lparam) == NIN_SELECT || LOWORD(lparam) == NIN_KEYSELECT ||
+                   LOWORD(lparam) == WM_LBUTTONUP || LOWORD(lparam) == WM_LBUTTONDBLCLK) {
+            reveal(window, *state);
+        }
+        return TRUE;
     case WM_TIMER:
         tick(window, *state, wparam);
         return TRUE;
     case WM_COMMAND:
+        if (LOWORD(wparam) == IDM_EXIT || LOWORD(wparam) == IDM_STOP || LOWORD(wparam) == IDM_SHOW) {
+            if (state->dispatching) {
+                return TRUE;
+            }
+            if (LOWORD(wparam) == IDM_EXIT) {
+                quit(window, *state);
+            } else {
+                if (LOWORD(wparam) == IDM_STOP) {
+                    stop(window, *state);
+                }
+                reveal(window, *state);
+            }
+            return TRUE;
+        }
         if (HIWORD(wparam) == EN_CHANGE) {
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 if (LOWORD(wparam) == fields[i]) {
@@ -257,7 +376,7 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             }
         }
         if ((LOWORD(wparam) == IDC_START || LOWORD(wparam) == IDOK) && HIWORD(wparam) == BN_CLICKED) {
-            if (state->dispatching) {
+            if (state->dispatching || state->hidden) {
                 return TRUE;
             }
             if (state->timer.running()) {
@@ -278,17 +397,16 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             }
             return TRUE;
         }
-        if (LOWORD(wparam) != IDCANCEL) {
-            return FALSE;
-        }
-        [[fallthrough]];
+        return LOWORD(wparam) == IDCANCEL; // Escape leaves the timer unchanged.
     case WM_CLOSE:
-        if (!state->dispatching) {
-            stop(window, *state);
-            // A cross-thread SendMessage can destroy the dialog inside GetMessage.
-            // Wake the loop explicitly, even when no further input is queued.
-            if (DestroyWindow(window)) {
-                PostQuitMessage(0);
+        if (!state->dispatching && !state->hidden) {
+            if (state->shell_restarted && add_icon(window, state->timer.running())) {
+                state->hidden = true;
+                ShowWindow(window, SW_HIDE);
+            } else if (state->timer.running()) {
+                ShowWindow(window, SW_MINIMIZE);
+            } else {
+                quit(window, *state);
             }
         }
         return TRUE;
@@ -322,6 +440,28 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
         sst::report(nullptr, L"Expected HH:MM:SS or /sleepnow. No action was scheduled.");
         return 2;
     }
+    // A session-local auto-reset event both arbitrates simultaneous launches and
+    // wakes the existing UI. Never pass a second command to a running instance.
+    const HANDLE activation = CreateEventW(nullptr, FALSE, FALSE, L"Local\\SimpleShutdownTimer.Activate.1");
+    if (!activation) {
+        sst::report(nullptr, L"Cannot check for an existing timer. No new action was scheduled.");
+        return 1;
+    }
+    const bool existing = GetLastError() == ERROR_ALREADY_EXISTS;
+    if (existing) {
+        const bool signaled = SetEvent(activation) != FALSE;
+        CloseHandle(activation);
+        if (!signaled || state.initial) {
+            sst::report(nullptr, L"Timer already open. No new action was scheduled.");
+            return 1;
+        }
+        return 0;
+    }
+    struct CloseEvent {
+        HANDLE event;
+        ~CloseEvent() { CloseHandle(event); }
+    } cleanup{activation};
+    state.activate = activation;
     if (state.initial && state.initial->action == sst::Action::Sleep) {
         const auto error = sst::request_power(sst::Action::Sleep);
         if (!error.empty()) {

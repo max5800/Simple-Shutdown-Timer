@@ -39,4 +39,6 @@ jobs:
               Write-Output $dll
               if ($dll -notmatch '^(kernel32|user32|shell32|advapi32|powrprof|gdi32|ole32|comctl32|bcrypt|ntdll|api-ms-win-core-realtime-l1-1-1)\.dll$') { throw 'Review unexpected runtime dependency' }
             }
+            ./scripts/Package.ps1 -BuildDir build -OutputDir dist
+            ./scripts/Package.ps1 -OutputDir dist -Verify
           }
