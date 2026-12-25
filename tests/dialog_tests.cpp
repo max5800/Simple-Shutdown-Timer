@@ -9,7 +9,12 @@
 
 namespace {
 using namespace sst;
+static_assert(awake_milliseconds(10000, true) == 1);
+static_assert(awake_milliseconds(10001, true) == 2);
+static_assert(awake_milliseconds(19999, false) == 1);
+static_assert(awake_milliseconds(20000, false) == 2);
 std::uint64_t now_ms = 100;
+bool close_with_escape = false;
 std::vector<Action> requests;
 int errors = 0;
 std::wstring clipboard;
@@ -41,8 +46,17 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
         CHECK(state.timer.running());
         CHECK(text(window, IDC_HOURS) == L"2" && text(window, IDC_MINUTES) == L"30");
         CHECK(text(window, IDC_START) == L"Stop");
-        SendMessageW(window, WM_CLOSE, 0, 0);
-        CHECK(!state.timer.running());
+        if (close_with_escape) {
+            MSG esc{};
+            esc.hwnd = GetDlgItem(window, IDC_HOURS);
+            esc.message = WM_KEYDOWN;
+            esc.wParam = VK_ESCAPE;
+            esc.lParam = 1;
+            route_message(window, esc);
+        } else {
+            SendMessageW(window, WM_CLOSE, 0, 0);
+        }
+        CHECK(!state.timer.running() && !IsWindow(window));
         return TRUE;
     }
     CHECK(text(window, IDC_START) == L"Start");
@@ -63,6 +77,31 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
     clipboard = L"5";
     SendMessageW(field, WM_PASTE, 0, 0);
     CHECK(text(window, IDC_SECONDS) == L"5");
+    const int paste_errors = errors;
+    SendMessageW(field, EM_SETSEL, 0, -1);
+    clipboard = L"6\r\n5";
+    SendMessageW(field, WM_PASTE, 0, 0);
+    CHECK(errors == paste_errors + 1 && text(window, IDC_SECONDS) == L"5");
+    CHECK(SetDlgItemTextW(window, IDC_MINUTES, L"0"));
+    click();
+    CHECK(errors == paste_errors + 2 && !state.timer.running() && requests.empty());
+    clipboard = L"5";
+    SendMessageW(field, WM_PASTE, 0, 0);
+    const auto button = GetDlgItem(window, IDC_START);
+    const auto mouse = [&](UINT down) {
+        SendMessageW(button, down, MK_LBUTTON, MAKELPARAM(7, 7));
+        SendMessageW(button, WM_LBUTTONUP, 0, MAKELPARAM(7, 7));
+    };
+    mouse(WM_LBUTTONDOWN);
+    CHECK(state.timer.running());
+    mouse(WM_LBUTTONDBLCLK);
+    CHECK(!state.timer.running());
+    click();
+    CHECK(state.timer.running());
+    mouse(WM_LBUTTONDOWN);
+    CHECK(!state.timer.running());
+    mouse(WM_LBUTTONDBLCLK);
+    CHECK(!state.timer.running() && requests.empty());
     click();
     CHECK(state.timer.running());
     SetFocus(field);
@@ -102,7 +141,9 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
         now_ms += 5000;
         tick(old_id);
         CHECK(requests.size() == i);
+        SendMessageW(button, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(7, 7));
         tick(id);
+        SendMessageW(button, WM_LBUTTONUP, 0, MAKELPARAM(7, 7));
         tick(id);
         CHECK(requests.size() == i + 1 && requests.back() == choices[i]);
         CHECK(!state.timer.running() && IsWindowEnabled(GetDlgItem(window, IDC_ACTION)));
@@ -139,8 +180,9 @@ std::wstring sst::request_power(Action action) {
 }
 
 int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int) {
-    Dialog state{{}, [] { return now_ms; }, std::nullopt, [](HWND, const wchar_t*) { ++errors; }};
-    for (int i = 0; i < 2; ++i) {
+    Dialog state{{}, [](bool) { return now_ms; }, std::nullopt, [](HWND, const wchar_t*) { ++errors; }};
+    for (int i = 0; i < 3; ++i) {
+        close_with_escape = i == 2;
         CHECK(run_dialog(instance, exercise, state) == 0);
         CHECK(requests.size() == 6);
         state.initial = parse_argument(L"02:30:00");

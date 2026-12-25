@@ -51,6 +51,10 @@ if(WIN32)
   endfunction()
   timer_dialog(SimpleShutdownTimer src/power.cpp)
   target_link_libraries(SimpleShutdownTimer PRIVATE advapi32 powrprof)
+  if(MINGW)
+    # MinGW provides QueryUnbiasedInterruptTimePrecise in its OneCore import library.
+    target_link_libraries(SimpleShutdownTimer PRIVATE onecore)
+  endif()
   if(BUILD_TESTING)
     # The test dialog has no production power adapter, even when a test fails.
     timer_dialog(dialog_tests tests/dialog_tests.cpp)

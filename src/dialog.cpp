@@ -27,7 +27,7 @@ void report(HWND window, const wchar_t* message) {
 #endif
 
 LRESULT CALLBACK field_proc(HWND field, UINT message, WPARAM wparam, LPARAM lparam,
-                            UINT_PTR id, DWORD_PTR) {
+                            UINT_PTR id, DWORD_PTR data) {
     if (message == WM_NCDESTROY) {
         RemoveWindowSubclass(field, field_proc, id);
     } else if (message == WM_PASTE) {
@@ -37,12 +37,30 @@ LRESULT CALLBACK field_proc(HWND field, UINT message, WPARAM wparam, LPARAM lpar
         // A single-line edit can silently discard everything after a newline.
         const auto text = paste_text(field);
         if (text.empty() || text.size() > 2 || text.find_first_not_of(L"0123456789") != std::wstring::npos) {
-            MessageBeep(MB_ICONWARNING);
+            auto& state = *reinterpret_cast<Dialog*>(data);
+            state.rejected_paste[id] = true;
+            SendMessageW(field, EM_SETSEL, 0, -1);
+            state.show_error(GetParent(field), L"Paste one or two digits. Edit this field before starting.");
             return 0;
         }
         return SendMessageW(field, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(text.c_str()));
     }
     return DefSubclassProc(field, message, wparam, lparam);
+}
+
+LRESULT CALLBACK button_proc(HWND button, UINT message, WPARAM wparam, LPARAM lparam,
+                             UINT_PTR id, DWORD_PTR data) {
+    if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(button, button_proc, id);
+    } else if (message == WM_LBUTTONDBLCLK) {
+        // A second click following Stop must not act on the newly labelled Start.
+        // The inverse (a fast Stop immediately after Start) remains available.
+        const auto& state = *reinterpret_cast<Dialog*>(data);
+        if (!state.timer.running()) {
+            return 0;
+        }
+    }
+    return DefSubclassProc(button, message, wparam, lparam);
 }
 
 void show_duration(HWND window, std::uint32_t seconds) {
@@ -81,7 +99,7 @@ UINT_PTR timer_id(const Dialog& state) {
 }
 
 bool start(HWND window, Dialog& state, Request request) {
-    if (!state.timer.start(request, state.clock_ms())) {
+    if (!state.timer.start(request, state.clock_ms(true))) {
         return false;
     }
     if (!SetTimer(window, timer_id(state), 200, nullptr)) {
@@ -106,7 +124,7 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
     if (!state.timer.running() || id != timer_id(state)) {
         return;
     }
-    const auto now = state.clock_ms();
+    const auto now = state.clock_ms(false);
     const auto left = state.timer.remaining(now);
     if (left != state.shown) {
         show_duration(window, left);
@@ -116,6 +134,8 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
         KillTimer(window, id);
         // An OS call can pump messages. Do not allow a second action or a false Stop.
         state.dispatching = true;
+        // Cancel a press that began on Stop before the label changes back to Start.
+        SendDlgItemMessageW(window, IDC_START, WM_CANCELMODE, 0, 0);
         EnableWindow(GetDlgItem(window, IDC_START), FALSE);
         SetDlgItemTextW(window, IDC_START, L"...");
         const auto error = request_power(*action);
@@ -191,8 +211,12 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     if (message == WM_INITDIALOG) {
         auto& state = *reinterpret_cast<Dialog*>(lparam);
         SetWindowLongPtrW(window, DWLP_USER, lparam);
-        for (const int id : fields) {
-            if (!SetWindowSubclass(GetDlgItem(window, id), field_proc, 1, 0)) {
+        if (!SetWindowSubclass(GetDlgItem(window, IDC_START), button_proc, 1, lparam)) {
+            DestroyWindow(window);
+            return TRUE;
+        }
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            if (!SetWindowSubclass(GetDlgItem(window, fields[i]), field_proc, i, lparam)) {
                 DestroyWindow(window);
                 return TRUE;
             }
@@ -221,12 +245,27 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         tick(window, *state, wparam);
         return TRUE;
     case WM_COMMAND:
-        if (LOWORD(wparam) == IDC_START || LOWORD(wparam) == IDOK) {
+        if (HIWORD(wparam) == EN_CHANGE) {
+            for (std::size_t i = 0; i < fields.size(); ++i) {
+                if (LOWORD(wparam) == fields[i]) {
+                    state->rejected_paste[i] = false;
+                    return TRUE;
+                }
+            }
+        }
+        if ((LOWORD(wparam) == IDC_START || LOWORD(wparam) == IDOK) && HIWORD(wparam) == BN_CLICKED) {
             if (state->dispatching) {
                 return TRUE;
             }
             if (state->timer.running()) {
                 stop(window, *state);
+            } else if (const auto bad = std::find(state->rejected_paste.begin(), state->rejected_paste.end(), true);
+                       bad != state->rejected_paste.end()) {
+                const auto index = static_cast<std::size_t>(bad - state->rejected_paste.begin());
+                const auto field = GetDlgItem(window, fields[index]);
+                SetFocus(field);
+                SendMessageW(field, EM_SETSEL, 0, -1);
+                state->show_error(window, L"Edit the highlighted field after the rejected paste.");
             } else if (const auto request = read_request(window)) {
                 if (!start(window, *state, *request)) {
                     state->show_error(window, L"Could not start the countdown.");
@@ -253,11 +292,11 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
 
 #ifndef SST_TEST_DIALOG
 namespace {
-std::uint64_t awake_ms() {
+std::uint64_t awake_ms(bool starting) {
     // Excludes sleep and hibernation: waking up must not trigger an overdue shutdown.
     ULONGLONG ticks = 0;
-    QueryUnbiasedInterruptTime(&ticks);
-    return ticks / 10000;
+    QueryUnbiasedInterruptTimePrecise(&ticks);
+    return sst::awake_milliseconds(ticks, starting);
 }
 } // namespace
 
