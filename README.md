@@ -6,7 +6,7 @@ Set hours, minutes and seconds. Choose an action. Press **Start**. Minimize the 
 
 That's the whole interaction we want to preserve. The timer is a single portable Windows executable with native controls, no installer required and no background service.
 
-**[Download v1.0.0 for Windows x64](https://github.com/max5800/Simple-Shutdown-Timer/releases/tag/v1.0.0)** · 142 KiB · portable · unsigned
+**[Download v1.0.1 for Windows x64](https://github.com/max5800/Simple-Shutdown-Timer/releases/tag/v1.0.1)** · 164 KiB · portable · unsigned
 
 Choose `SimpleShutdownTimer.exe` under **Assets**. Only the EXE is needed. See the [release notes](docs/release-notes.md) for the checksum, tested systems and limitations.
 
