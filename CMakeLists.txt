@@ -55,8 +55,8 @@ if(WIN32)
     # MinGW provides QueryUnbiasedInterruptTimePrecise in its OneCore import library.
     target_link_libraries(SimpleShutdownTimer PRIVATE onecore)
   elseif(MSVC)
-    # Windows SDK import library for QueryUnbiasedInterruptTimePrecise.
-    target_link_libraries(SimpleShutdownTimer PRIVATE mincore)
+    # Resolve desktop imports first; only the precise clock needs MinCore.
+    target_link_libraries(SimpleShutdownTimer PRIVATE kernel32 mincore)
   endif()
   if(BUILD_TESTING)
     # The test dialog has no production power adapter, even when a test fails.
