@@ -1,5 +1,6 @@
 #include "timer.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace sst {
@@ -63,6 +64,7 @@ bool Timer::start(Request request, std::uint64_t now_ms) {
         return false;
     }
     ++generation_;
+    duration_seconds_ = request.seconds;
     deadline_ms_ = now_ms + duration_ms;
     pending_ = request.action;
     return true;
@@ -89,7 +91,9 @@ std::uint32_t Timer::remaining(std::uint64_t now_ms) const {
         return 0;
     }
     const auto delta = deadline_ms_ - now_ms;
-    return static_cast<std::uint32_t>(1 + (delta - 1) / ms_per_second);
+    // Start rounds up; an immediate sample can still be one millisecond earlier.
+    const auto left = 1 + (delta - 1) / ms_per_second;
+    return static_cast<std::uint32_t>(std::min<std::uint64_t>(duration_seconds_, left));
 }
 
 std::optional<Action> Timer::expire(std::uint64_t observed_generation, std::uint64_t now_ms) {

@@ -74,6 +74,9 @@ void editing(HWND window, bool enabled) {
     for (int field : fields) {
         SendDlgItemMessageW(window, field, EM_SETREADONLY, !enabled, 0);
     }
+    if (!enabled && GetFocus() == GetDlgItem(window, IDC_ACTION)) {
+        SendMessageW(window, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(GetDlgItem(window, IDC_START)), TRUE);
+    }
     EnableWindow(GetDlgItem(window, IDC_ACTION), enabled);
     SetDlgItemTextW(window, IDC_START, enabled ? L"Start" : L"Stop");
 }
@@ -163,6 +166,9 @@ void tick(HWND window, Dialog& state, UINT_PTR id) {
         state.dispatching = true;
         // Cancel a press that began on Stop before the label changes back to Start.
         SendDlgItemMessageW(window, IDC_START, WM_CANCELMODE, 0, 0);
+        if (GetFocus() == GetDlgItem(window, IDC_START)) {
+            SendMessageW(window, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(GetDlgItem(window, IDC_HOURS)), TRUE);
+        }
         EnableWindow(GetDlgItem(window, IDC_START), FALSE);
         SetDlgItemTextW(window, IDC_START, L"...");
         if (state.hidden) {

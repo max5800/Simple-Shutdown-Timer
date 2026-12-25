@@ -172,6 +172,14 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
     key.lParam = (1L << 30) | 1;
     route_message(window, key);
     CHECK(!state.timer.running() && requests.empty());
+    SetFocus(GetDlgItem(window, IDC_ACTION));
+    key.hwnd = GetDlgItem(window, IDC_ACTION);
+    key.lParam = 1;
+    route_message(window, key);
+    CHECK(state.timer.running() && GetFocus() == button);
+    key.hwnd = button;
+    route_message(window, key);
+    CHECK(!state.timer.running() && requests.empty());
     click();
     CHECK(state.timer.running());
     const auto old_id = static_cast<UINT_PTR>(state.timer.generation());
@@ -200,7 +208,9 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
         tick(old_id);
         CHECK(requests.size() == i);
         SendMessageW(button, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(7, 7));
+        SetFocus(button);
         tick(id);
+        CHECK(GetFocus() == GetDlgItem(window, IDC_HOURS));
         SendMessageW(button, WM_LBUTTONUP, 0, MAKELPARAM(7, 7));
         tick(id);
         CHECK(requests.size() == i + 1 && requests.back() == choices[i]);

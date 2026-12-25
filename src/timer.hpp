@@ -32,6 +32,7 @@ public:
 
 private:
     std::optional<Action> pending_;
+    std::uint32_t duration_seconds_ = 0;
     std::uint64_t deadline_ms_ = 0;
     std::uint64_t generation_ = 0;
 };

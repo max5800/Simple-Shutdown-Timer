@@ -79,6 +79,18 @@ void checked_deadline() {
     CHECK(timer.expire(timer.generation(), limit) == Action::Shutdown);
 }
 
+void immediate_stop() {
+    // In one fractional millisecond, start rounds up and the next sample down.
+    Timer timer;
+    for (const auto seconds : {1u, 359999u}) {
+        CHECK(timer.start({Action::Shutdown, seconds}, 2));
+        CHECK(timer.remaining(1) == seconds);
+        CHECK(!timer.expire(timer.generation(), 1));
+        CHECK(timer.stop());
+        CHECK(timer.remaining(1) == 0);
+    }
+}
+
 void one_shot() {
     Timer timer;
     Recorder recorder;
@@ -142,6 +154,7 @@ int main() {
     duration_fields();
     command_line();
     checked_deadline();
+    immediate_stop();
     one_shot();
     cancellation_and_restart();
     std::cout << "Timer tests passed\n";
