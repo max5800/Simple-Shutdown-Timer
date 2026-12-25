@@ -51,3 +51,21 @@ jobs:
               if ($_.Exception.Message -ne 'Invalid SHA256SUMS or checksum mismatch.') { throw }
             }
           }
+      # Only the reviewed, byte-identical validation pair. Never create a release.
+      - name: Check the inspected desktop build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/build/clock-101-x64' && matrix.config == 'Release'
+        shell: pwsh
+        run: |
+          $expected = '5625cfe2b4d1bcd26f74629c3a136ad6735b7a7961b00bf8922e1298121b6e34'
+          if ((Get-FileHash dist/SimpleShutdownTimer.exe -Algorithm SHA256).Hash -ne $expected) { throw 'Candidate changed; review first.' }
+          if ((Get-FileHash dist/SHA256SUMS -Algorithm SHA256).Hash -ne 'a7205adcebe913a14971c9b8fc9fcc530388b54a180ca478c6239e2e6ba4c765') { throw 'Unexpected checksum file.' }
+      - name: Retain the checked pair for desktop validation
+        if: github.event_name == 'push' && github.ref == 'refs/heads/build/clock-101-x64' && matrix.config == 'Release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-validation-x64
+          path: |
+            dist/SimpleShutdownTimer.exe
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
