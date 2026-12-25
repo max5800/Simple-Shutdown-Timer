@@ -15,6 +15,27 @@ namespace {
 constexpr wchar_t title[] = L"Simple Shutdown Timer";
 #endif
 constexpr std::array fields{IDC_HOURS, IDC_MINUTES, IDC_SECONDS};
+
+// Non-shared handles let each size follow the window's monitor DPI.
+void update_icons(HWND window, UINT dpi) {
+    for (const int kind : {ICON_SMALL, ICON_BIG}) {
+        HICON next = nullptr;
+        if (dpi) {
+            const int size = GetSystemMetricsForDpi(kind == ICON_SMALL ? SM_CXSMICON : SM_CXICON, dpi);
+            next = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_TIMER),
+                                                  IMAGE_ICON, size, size, 0));
+            if (!next) {
+                continue;
+            }
+        }
+        const auto previous = reinterpret_cast<HICON>(SendMessageW(window, WM_SETICON, kind,
+                                                                   reinterpret_cast<LPARAM>(next)));
+        if (previous) {
+            DestroyIcon(previous);
+        }
+    }
+}
+
 struct Choice { const wchar_t* name; Action action; };
 constexpr Choice choices[] = {
     {L"Logoff", Action::Logoff}, {L"Reboot", Action::Reboot}, {L"Shutdown", Action::Shutdown},
@@ -285,6 +306,7 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     if (message == WM_INITDIALOG) {
         auto& state = *reinterpret_cast<Dialog*>(lparam);
         SetWindowLongPtrW(window, DWLP_USER, lparam);
+        update_icons(window, GetDpiForWindow(window));
         if (!SetWindowSubclass(GetDlgItem(window, IDC_START), button_proc, 1, lparam)) {
             DestroyWindow(window);
             return TRUE;
@@ -326,11 +348,15 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     case activate_message:
         reveal(window, *state);
         return TRUE;
+    case WM_DPICHANGED:
+        update_icons(window, LOWORD(wparam));
+        return FALSE; // Let the dialog manager handle layout.
     case WM_DESTROY:
         if (state->hidden) {
             state->hidden = false;
             remove_icon(window);
         }
+        update_icons(window, 0);
         return FALSE;
     case WM_SYSCOMMAND:
         if ((wparam & 0xFFF0) != IDM_SYSTEM_EXIT) {

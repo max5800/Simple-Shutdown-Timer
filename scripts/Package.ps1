@@ -11,7 +11,7 @@ Set-StrictMode -Version Latest
 $name = 'SimpleShutdownTimer.exe'
 $exe = Join-Path $OutputDir $name
 $sums = Join-Path $OutputDir 'SHA256SUMS'
-$version = '1.0.0'
+$version = '1.0.1'
 
 function Test-Candidate([string] $Path) {
     $file = Get-Item -LiteralPath $Path

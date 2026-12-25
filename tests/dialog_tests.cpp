@@ -38,6 +38,10 @@ std::wstring text(HWND window, int id) {
 INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == WM_INITDIALOG) {
         CHECK(dialog_proc(window, message, wparam, lparam));
+        CHECK(FindResourceW(nullptr, MAKEINTRESOURCEW(IDI_TIMER), RT_GROUP_ICON));
+        const auto small = SendMessageW(window, WM_GETICON, ICON_SMALL, 0);
+        const auto large = SendMessageW(window, WM_GETICON, ICON_BIG, 0);
+        CHECK(small && large && small != large);
         CHECK(PostMessageW(window, run_tests, 0, 0));
         return TRUE;
     }
