@@ -6,3 +6,5 @@ CMakeUserPresets.json
 *.user
 *.exe
 *.pdb
+
+/node_modules/

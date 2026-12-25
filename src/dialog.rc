@@ -1,7 +1,9 @@
 #include <windows.h>
 #include "resource.h"
 
-1 RT_MANIFEST "app.manifest"
+1 RT_MANIFEST "sst.manifest"
+
+IDI_TIMER ICON "timer.ico"
 
 IDD_TIMER DIALOGEX 0, 0, 236, 36
 STYLE DS_SETFONT | DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX

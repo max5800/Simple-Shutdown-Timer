@@ -42,4 +42,5 @@ jobs:
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
           $tools = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64" | Sort-Object FullName -Descending | Select-Object -First 1
           $env:PATH = "$($tools.FullName);$env:PATH"
-          ./scripts/Package.ps1 -OutputDir $dir.FullName -Verify
+          if ($env:GITHUB_REF -cnotmatch '^refs/tags/v([0-9]+[.][0-9]+[.][0-9]+)$') { throw 'Select the approved release tag.' }
+          ./scripts/Package.ps1 -OutputDir $dir.FullName -Verify -Version $Matches[1]

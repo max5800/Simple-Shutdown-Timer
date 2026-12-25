@@ -1,4 +1,5 @@
 #pragma once
+#define IDI_TIMER 1
 #define IDD_TIMER 100
 #define IDC_HOURS 101
 #define IDC_MINUTES 102

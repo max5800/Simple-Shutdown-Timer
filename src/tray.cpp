@@ -18,7 +18,7 @@ bool add_icon(HWND window, bool running) {
     auto data = icon(window);
     data.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
     data.uCallbackMessage = tray_message;
-    data.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    data.hIcon = reinterpret_cast<HICON>(SendMessageW(window, WM_GETICON, ICON_SMALL, 0));
     wcscpy_s(data.szTip, running ? L"Simple Shutdown Timer - running. Click to show or right-click to stop."
                                 : L"Simple Shutdown Timer - idle. Click to show or right-click to exit.");
     if (!data.hIcon || !Shell_NotifyIconW(NIM_ADD, &data)) {

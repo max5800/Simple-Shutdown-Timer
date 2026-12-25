@@ -46,6 +46,7 @@ The application is `build/Release/SimpleShutdownTimer.exe`. The executable is th
 - [Test plan](docs/testing.md) — from simulated time to real Windows power transitions.
 - [Roadmap](docs/roadmap.md) — what must be true before each milestone is complete.
 - [Release notes](docs/release-notes.md) — usage, changes and limitations.
-- [Release checks](docs/release.md) — packaging, verification and manual approval.
+- [Application icon](docs/icon.md) — original artwork and sizing checks.
+- [Release checks](docs/release.md) — semantic versioning, packaging, verification and manual approval.
 
 Read [AGENTS.md](AGENTS.md) before contributing with a coding agent. The [MIT license](LICENSE) covers our work, not the original program or third-party components.

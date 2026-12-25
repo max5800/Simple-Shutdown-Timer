@@ -1,9 +1,53 @@
 name: Build and test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Approved main commit (40 lowercase hex digits)
+        required: true
+        type: string
+      version:
+        description: Approved version without v
+        required: true
+        type: string
+      sha256:
+        description: Approved EXE SHA-256 (64 lowercase hex digits)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - run: npm test
+      - name: Preview semantic release without remote writes
+        id: plan
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          APPROVED_VERSION: ${{ inputs.version }}
+          APPROVED_COMMIT: ${{ inputs.commit }}
+          APPROVED_SHA256: ${{ inputs.sha256 }}
+        run: node scripts/release.mjs plan
+
   windows:
+    needs: plan
+    env:
+      SST_VERSION: ${{ needs.plan.outputs.version || '0.0.0' }}
     runs-on: windows-2022
     timeout-minutes: 15
     strategy:
@@ -20,7 +64,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: cmake -S . -B build -A x64 ${{ matrix.flags }}
+      - run: cmake -S . -B build -A x64 "-DSST_VERSION=$env:SST_VERSION" ${{ matrix.flags }}
       - run: cmake --build build --config ${{ matrix.config }} --parallel
       - name: Run tests without system actions
         shell: pwsh
@@ -39,15 +83,68 @@ jobs:
               Write-Output $dll
               if ($dll -notmatch '^(kernel32|user32|shell32|advapi32|powrprof|gdi32|ole32|comctl32|bcrypt|ntdll|api-ms-win-core-realtime-l1-1-1)\.dll$') { throw 'Review unexpected runtime dependency' }
             }
-            ./scripts/Package.ps1 -BuildDir build -OutputDir dist
-            ./scripts/Package.ps1 -OutputDir dist -Verify
+            ./scripts/Package.ps1 -Version $env:SST_VERSION -BuildDir build -OutputDir dist
+            ./scripts/Package.ps1 -Version $env:SST_VERSION -OutputDir dist -Verify
             # Negative control: reject a damaged checksum in a separate folder.
             Copy-Item dist negative -Recurse
             Set-Content negative/SHA256SUMS 'invalid' -Encoding ascii
             try {
-              ./scripts/Package.ps1 -OutputDir negative -Verify
+              ./scripts/Package.ps1 -Version $env:SST_VERSION -OutputDir negative -Verify
               throw 'Damaged checksum was accepted.'
             } catch {
               if ($_.Exception.Message -ne 'Invalid SHA256SUMS or checksum mismatch.') { throw }
             }
           }
+      - name: Match the reviewed executable before transfer
+        if: matrix.config == 'Release' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          APPROVED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          $hash = (Get-FileHash dist/SimpleShutdownTimer.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -cne $env:APPROVED_SHA256) { throw 'The rebuilt EXE differs from the approved candidate.' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: matrix.config == 'Release' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: approved-timer
+          path: |
+            dist/SimpleShutdownTimer.exe
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    name: Semantic Release (tag and draft only)
+    needs: [plan, windows]
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'max5800/Simple-Shutdown-Timer' && github.run_attempt == 1 &&
+      needs.plan.outputs.version != '' && github.sha == inputs.commit
+    concurrency:
+      group: timer-release
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: approved-timer
+          path: dist
+      - name: Recheck approval and create draft
+        env:
+          APPROVED_VERSION: ${{ inputs.version }}
+          APPROVED_COMMIT: ${{ inputs.commit }}
+          APPROVED_SHA256: ${{ inputs.sha256 }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs draft

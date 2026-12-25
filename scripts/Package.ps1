@@ -3,6 +3,8 @@
 param(
     [string] $BuildDir = 'build',
     [string] $OutputDir = 'dist',
+    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z')]
+    [string] $Version = '0.0.0',
     [switch] $Verify
 )
 $ErrorActionPreference = 'Stop'
@@ -11,14 +13,13 @@ Set-StrictMode -Version Latest
 $name = 'SimpleShutdownTimer.exe'
 $exe = Join-Path $OutputDir $name
 $sums = Join-Path $OutputDir 'SHA256SUMS'
-$version = '1.0.0'
 
 function Test-Candidate([string] $Path) {
     $file = Get-Item -LiteralPath $Path
     if ($file.Length -le 0 -or $file.Length -gt 1MB) { throw 'Review executable size (expected at most 1 MiB).' }
     $info = $file.VersionInfo
-    if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version -or
-        $info.FileVersionRaw -ne [version]"$version.0" -or $info.ProductVersionRaw -ne [version]"$version.0" -or
+    if ($info.FileVersion -cne $Version -or $info.ProductVersion -cne $Version -or
+        $info.FileVersionRaw -ne [version]"$Version.0" -or $info.ProductVersionRaw -ne [version]"$Version.0" -or
         $info.OriginalFilename -cne $name) { throw 'Unexpected version resource.' }
 
     $headers = & dumpbin.exe /nologo /headers $file.FullName
@@ -41,7 +42,7 @@ function Test-Candidate([string] $Path) {
     if ($text.Replace("`0", '') -match '\.pdb\b|RSDS|(?<![a-z])[a-z]:[\\/]|[\\/](users|home|build|runner|workspace)[\\/]') {
         throw 'Review possible debug metadata or embedded path.'
     }
-    Write-Host "$name $version x64 | $($file.Length) bytes | $($dlls -join ', ')"
+    Write-Host "$name $Version x64 | $($file.Length) bytes | $($dlls -join ', ')"
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
