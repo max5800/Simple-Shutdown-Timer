@@ -262,13 +262,12 @@ int run_dialog(HINSTANCE instance, DLGPROC procedure, Dialog& state) {
         const auto result = GetMessageW(&message, nullptr, 0, 0);
         if (result <= 0) {
             state.timer.stop();
-            if (wait) {
-                UnregisterWaitEx(wait, INVALID_HANDLE_VALUE);
-            }
+            // Drain the callback before its activation handle goes out of scope.
+            const bool drained = !wait || UnregisterWaitEx(wait, INVALID_HANDLE_VALUE);
             if (IsWindow(window)) {
                 DestroyWindow(window);
             }
-            return result == 0 ? 0 : 1;
+            return result == 0 && drained ? 0 : 1;
         }
         if (IsWindow(window)) {
             route_message(window, message);
