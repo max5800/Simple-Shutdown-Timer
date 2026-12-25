@@ -29,7 +29,7 @@ For each feature we separate what the author documented, what we measured and wh
 | Can I start a shutdown without opening a settings panel? | The screenshot shows the time fields, selected Shutdown and Start. | The three fields and button are in one dialog. No extra confirmation is needed to start a valid countdown. |
 | Does `02:30:00` start by itself? | The author documents automatic start. | Both test desktops showed a running countdown. Stop restored 2 hours and 30 minutes. |
 | Can I come back and stop it? | The author describes cancellation. The exact restore gesture is unknown. | A 75-second countdown continued while minimized. The same dialog showed 72 seconds on return and 75 after Stop. We use the taskbar. |
-| What happens when I close it or put the machine to sleep? | No verified runtime observation. | Closing cancels a pending run. We count awake time; we still need a timed suspension test on supported hardware. |
+| What happens when I close it or put the machine to sleep? | No verified runtime observation. | Closing cancels a pending run. A running timer kept 70 seconds across virtual hibernation. Physical sleep and wake remain untested. |
 | What if another application has unsaved work? | No verified runtime observation. | In a Windows 10 guest, Notepad blocked shutdown. Cancelling in Windows brought the test text back intact. This is not a guarantee for every editor. |
 
 ## Two clicks, two different commands
@@ -50,7 +50,11 @@ Most of the work happens without waiting for a real clock. We advance simulated 
 
 The first desktop build used `QueryUnbiasedInterruptTime`, which samples at the last system clock tick. The revised build reads Windows' [precise awake-time clock](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-queryunbiasedinterrupttimeprecise). A timer notification is a chance to check the deadline, not proof that another second elapsed. We round the starting instant up and subsequent readings down to whole milliseconds. Converting clock units should never make the countdown shorter.
 
-For live power tests we moved the observer outside disposable, offline Windows guests. We tested reboot and hibernation with the first build and shutdown with both builds. A successful Windows API return tells us only that a request was accepted. A guest reset followed by another boot tells us the machine actually restarted. For hibernation, we left a distinctively titled window open. The hypervisor reported suspension to disk and that same window returned after resuming. That is stronger evidence than seeing a black screen. It still says nothing about standby on a physical laptop.
+For live power tests we moved the observer outside disposable, offline Windows guests. We tested reboot and hibernation with the first build and shutdown with the first two builds. A successful Windows API return tells us only that a request was accepted. A guest reset followed by another boot tells us the machine actually restarted. For hibernation, we left a distinctively titled window open. The hypervisor reported suspension to disk and that same window returned after resuming. That is stronger evidence than seeing a black screen. It still says nothing about standby on a physical laptop.
+
+We then reversed the experiment. Instead of asking the timer to hibernate Windows, we asked Windows to hibernate while the timer was counting down. We left the guest off longer than the entire 75-second countdown. The same timer showed 70 seconds just before hibernation and 70 on return. It counted down to 64, then Stop restored 75.
+
+The surprise came after the test looked finished. Our observer asked the window to close. The window disappeared, but the process was still there five seconds later. We [reproduced this without hibernating](validation.md#countdown-across-virtual-hibernation). Windows could deliver the close request while the program was waiting for a message, then leave it waiting. We now explicitly tell the message loop to quit. On the repeat run we checked the process handle, not just the empty desktop.
 
 The Notepad experiment illustrates where our responsibility changes. Before the deadline, Stop belongs to the timer. After dispatch, the cancellation we observed belonged to Windows. A timer should never claim to have withdrawn a request it no longer controls.
 

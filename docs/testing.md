@@ -21,9 +21,10 @@ Windows CI builds MSVC Debug with static analysis, Release with import inspectio
 | STOP-1: double-click Stop; also press Stop before dispatch and release after it | Neither the second click nor the late release starts a new countdown. A quick Stop following Start still works. |
 | STOP-1: stop A immediately before expiry, start B with a different action, then deliver A's stale tick | A never fires. Only B's action is recorded, once, at B's deadline. |
 | STOP-1: deliver expiry before Stop, then repeat both events | One request. No false cancellation success. |
+| STOP-1: close a running dialog or press Escape; separately send `WM_CLOSE` from another thread while idle | The timer stops, the window is destroyed and the message loop exits without further input. No new request is recorded. |
 | OS-1: simulate denied permission or an unavailable power state | A visible failure, no retry and no fallback action. |
 
-Add regression cases for the chosen suspend/resume and close policies after M0. Exercise repeated start/stop and minimize/restore cycles; check for growing handle counts and memory use.
+Revisit the close and resume cases after M0. Exercise repeated start/stop and minimize/restore cycles; check for growing handle counts and memory use.
 
 ## Desktop and hardware matrix
 
@@ -34,6 +35,8 @@ Add regression cases for the chosen suspend/resume and close policies after M0. 
 | Dedicated physical Windows test machine | Sleep, hibernate and resume on supported hardware. Record unavailable power states as untested, not passed. |
 
 On both desktop targets, launch the release EXE alone as a standard user without development tools. Check UI-1 through UI-3 at 100%, 125%, 150% and 200% scaling. Verify keyboard navigation, readable labels, countdown visibility, restore and Stop. Check a second launch and closing the window against the chosen policies.
+
+Test a running countdown separately from a timer that requests hibernation. Suspend the system externally and resume both before and after the wall-clock deadline in separate trials. Record the power state, elapsed wall and awake time, and the same process’s remaining time before and after. Check that counting resumes, Stop restores the duration and closing exits the process. Report virtual S4 separately from physical sleep or hibernation.
 
 Only use disposable test sessions for real shutdown, reboot and logoff. Verify the actual transition from outside the guest, not just the API result. Test an application with an unsaved dummy document; do not force-close it. Check cancellation by waiting beyond the old deadline. Never run disruptive tests on shared CI or a working desktop.
 
