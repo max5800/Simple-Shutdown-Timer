@@ -195,16 +195,19 @@ int run_dialog(HINSTANCE instance, DLGPROC procedure, Dialog& state) {
     }
     ShowWindow(window, SW_SHOWNORMAL);
     MSG message{};
-    while (IsWindow(window)) {
+    for (;;) {
         const auto result = GetMessageW(&message, nullptr, 0, 0);
         if (result <= 0) {
             state.timer.stop();
-            DestroyWindow(window);
+            if (IsWindow(window)) {
+                DestroyWindow(window);
+            }
             return result == 0 ? 0 : 1;
         }
-        route_message(window, message);
+        if (IsWindow(window)) {
+            route_message(window, message);
+        }
     }
-    return 0;
 }
 
 INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -282,7 +285,11 @@ INT_PTR CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     case WM_CLOSE:
         if (!state->dispatching) {
             stop(window, *state);
-            DestroyWindow(window);
+            // A cross-thread SendMessage can destroy the dialog inside GetMessage.
+            // Wake the loop explicitly, even when no further input is queued.
+            if (DestroyWindow(window)) {
+                PostQuitMessage(0);
+            }
         }
         return TRUE;
     }

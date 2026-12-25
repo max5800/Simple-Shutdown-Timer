@@ -57,6 +57,10 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
             SendMessageW(window, WM_CLOSE, 0, 0);
         }
         CHECK(!state.timer.running() && !IsWindow(window));
+        // Closing must wake a blocked pump without relying on unrelated input.
+        MSG quit{};
+        CHECK(PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE));
+        CHECK(quit.message == WM_QUIT && quit.wParam == 0);
         return TRUE;
     }
     CHECK(text(window, IDC_START) == L"Start");
@@ -161,6 +165,24 @@ INT_PTR CALLBACK exercise(HWND window, UINT message, WPARAM wparam, LPARAM lpara
     SendMessageW(window, WM_CLOSE, 0, 0);
     return TRUE;
 }
+
+// Exercise a sent (not posted) WM_CLOSE while the UI thread is in GetMessage.
+HANDLE close_worker = nullptr;
+DWORD WINAPI send_close(void* context) {
+    const auto window = static_cast<HWND>(context);
+    Sleep(250);
+    SendMessageW(window, WM_CLOSE, 0, 0);
+    return 0;
+}
+
+INT_PTR CALLBACK close_from_thread(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    const auto handled = dialog_proc(window, message, wparam, lparam);
+    if (message == WM_INITDIALOG) {
+        close_worker = CreateThread(nullptr, 0, send_close, window, 0, nullptr);
+        CHECK(close_worker != nullptr);
+    }
+    return handled;
+}
 } // namespace
 
 std::wstring sst::paste_text(HWND) { return clipboard; }
@@ -188,5 +210,10 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
         state.initial = parse_argument(L"02:30:00");
         CHECK(state.initial.has_value());
     }
+    state.initial.reset();
+    CHECK(run_dialog(instance, close_from_thread, state) == 0);
+    CHECK(WaitForSingleObject(close_worker, 5000) == WAIT_OBJECT_0);
+    CloseHandle(close_worker);
+    CHECK(!state.timer.running() && requests.size() == 6);
     return 0;
 }
