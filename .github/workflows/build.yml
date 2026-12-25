@@ -37,6 +37,6 @@ jobs:
             if (!$dlls) { throw 'No imports found' }
             foreach ($dll in $dlls) {
               Write-Output $dll
-              if ($dll -notmatch '^(kernel32|user32|shell32|advapi32|powrprof|gdi32|ole32|comctl32|bcrypt|ntdll)\.dll$') { throw 'Review unexpected runtime dependency' }
+              if ($dll -notmatch '^(kernel32|user32|shell32|advapi32|powrprof|gdi32|ole32|comctl32|bcrypt|ntdll|api-ms-win-core-realtime-l1-1-1)\.dll$') { throw 'Review unexpected runtime dependency' }
             }
           }
