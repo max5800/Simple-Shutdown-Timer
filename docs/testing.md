@@ -17,6 +17,8 @@ Windows CI builds MSVC Debug with static analysis, Release with import inspectio
 | TIME-1, CLI-1: malformed, empty, zero and overflowing durations | No power request. The explicit `/sleepnow` path alone requests immediate sleep in the recorder. |
 | TIME-2: advance a long countdown to just before, at and past expiry; deliver duplicate ticks | Zero requests before the deadline, exactly one at or after it. No real-time wait. |
 | TIME-2: jump the wall clock, change time zone and delay UI ticks | The monotonic deadline remains unchanged. |
+| TIME-1: select a valid field and paste multiple lines, then press Start | Report the rejection. Do not start with the previous value until that field is edited. |
+| STOP-1: double-click Stop; also press Stop before dispatch and release after it | Neither the second click nor the late release starts a new countdown. A quick Stop following Start still works. |
 | STOP-1: stop A immediately before expiry, start B with a different action, then deliver A's stale tick | A never fires. Only B's action is recorded, once, at B's deadline. |
 | STOP-1: deliver expiry before Stop, then repeat both events | One request. No false cancellation success. |
 | OS-1: simulate denied permission or an unavailable power state | A visible failure, no retry and no fallback action. |

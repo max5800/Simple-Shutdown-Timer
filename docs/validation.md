@@ -1,10 +1,10 @@
 # Prototype validation
 
-This is evidence for a development build, **not release approval**. The [original executable did not run](specification.md#reference-identification), so these results describe this project only.
+These are results for two development builds, **not release approval**. The [original executable did not run](specification.md#reference-identification), so these results describe this project only.
 
-## Build under test
+## First desktop build (24 December 2026)
 
-- Source: `350826004ddb64dc1f2037dff4b3647049a84546`.
+- Source: `350826004ddb64dc1f2037dff4b3647049a84546`, using `QueryUnbiasedInterruptTime`. The live transition results below apply to this build.
 - Desktop artifact: x64 MinGW-w64 GCC 14 Release, SHA-256 `0991ca503ae18e81c5f2aa395e770fbcf110c570ac8524ee449b6800c34d6b0e`. The application was launched from read-only media under a standard local user in isolated evaluation guests. No original binaries are distributed here.
 - [MSVC workflow](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51647654721): all three configurations passed the portable timer, simulated power adapter and native dialog suites. The MSVC build is distinct from the guest artifact. The analyzer recommends a different shutdown API (C28159); this interactive application uses `ExitWindowsEx` without force flags. No live system actions were requested in CI.
 - Local GCC Release and sanitizer-enabled Debug (AddressSanitizer and UndefinedBehaviorSanitizer) passed the timer and simulated power suites.
@@ -32,8 +32,62 @@ The following checks passed on both desktops at the guest's default scaling:
 - **OS-1, hibernate:** The hypervisor reported `SUSPEND_DISK` after the eight-second Hibernate timer expired. Starting the guest again from the same disk restored the existing session, including a distinctively titled window left open before hibernation. This demonstrates virtual S4 and session restoration, not standby or a running countdown spanning suspension.
 - **OS-1, shutdown:** With the test document closed, a new eight-second shutdown countdown produced a guest shutdown event and the VM exited. Both evaluation guests were confirmed off at the end of testing.
 
+## Offline reference check
+
+On 25 December 2026 the same original EXE identified in the [specification](specification.md#reference-identification) was checked as data, not launched. Its PE security directory contained no embedded signature. That is not evidence of malware.
+
+- After verifying the Microsoft signature on the offline update, Defender intelligence changed from `1.437.1.0` to `1.467.164.0` (engine `1.1.26110.10`). Real-time protection remained enabled. A custom scan of the EXE and companion DLL from read-only media recorded a **new** detection event for the EXE, `Trojan:Win32/Pomal!rfn`, distinct from the original launch block.
+- ClamAV 1.5.5 with daily database 28221 reported no detections in the portable archive, its EXE or its companion DLL. Neither scan uploaded a sample.
+- **Decision:** keep the reference blocked. Scanner disagreement does not establish a false positive or prove what the executable would do. No exception was added. Do not run this file for the comparison.
+
+## Input safety follow-up (25 December 2026)
+
+Source `8bf839e9284b11c0490110d73b12a03b0c3f73e9`, x64 MinGW-w64 GCC 14 Release, SHA-256 `3ffd51691639b081b2c6c812521eddfe9f9232d47c8f0384949102df6e8d2552`. This build switched to `QueryUnbiasedInterruptTimePrecise`. Neither desktop EXE is an MSVC distribution artifact.
+
+A native dialog linked to a recording adapter received the same synthetic input before and after the fixes on Windows 11. The recorder supplied clipboard text and counted error callbacks instead of opening message boxes. No real power request was possible in that recorder.
+
+| Case | Before | After |
+| --- | --- | --- |
+| STOP-1: second click in a Windows double-click on Stop | A new countdown started | Stayed idle; a rapid Stop after Start still worked |
+| TIME-1: replace five seconds with multiline clipboard text, then Start | The previous five seconds started | Error reported; no start until the rejected field was edited |
+
+Regression tests also exercise opening the timer with a duration and pressing Escape, releasing the mouse across expiry, and rounding fractional clock samples. Local Release and Debug with AddressSanitizer and UndefinedBehaviorSanitizer passed both portable suites.
+
+## MSVC verification of the revised code
+
+The [pull request](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51767055863) and [push](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51767050771) workflows for `46bc203b5531173fd88732b96cf79635cb5d1c24` passed all six jobs. Debug with static analysis, Release with import inspection and RelWithDebInfo with AddressSanitizer each passed all three suites. The application and test sources are unchanged from `8bf839e`; the subsequent changes affect MSVC linking and the import check only.
+
+The initial MSVC link failed to resolve the precise clock. Linking the desktop library before MinCore kept ordinary desktop imports on `kernel32.dll`. The Release check now also recognizes exactly `api-ms-win-core-realtime-l1-1-1.dll`, the [Windows API set](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-apisets) used for the precise clock. Both Release jobs reported that contract. The MinGW test EXE imports `QueryUnbiasedInterruptTimePrecise` through the same contract. This is not a wildcard exception for API sets or a request to ship a DLL.
+
+## Desktop scaling and short resource checks
+
+The revised x64 desktop build ran as a standard user on Windows 10 22H2 (`19045.2006`) and Windows 11 (build `26300.9457`) at 1280 × 800. Both were isolated evaluation guests. We checked system and window DPI after each sign-in rather than relying on the requested scale. The table gives outer window sizes in pixels, not client-area sizes.
+
+| Scale | DPI | Windows 10 | Windows 11 | UI-1 through UI-3 |
+| --- | ---: | --- | --- | --- |
+| 100% | 96 | 419 × 97 | 419 × 97 | Pass on both |
+| 125% | 120 | 478 × 125 | 478 × 125 | Pass on both |
+| 150% | 144 | 596 × 153 | 596 × 153 | Pass on both |
+| 200% | 192 | 773 × 195 | 773 × 195 | Pass on both |
+
+At each scale the fields, action list and button were readable without visible overlap. The idle window minimized and restored. A running `2:34:56` countdown returned at `2:34:51`; Stop restored `2:34:56` and Start. The process exited normally. This was a single-display check, not a live move between monitors. The three Windows test suites passed at each scale on Windows 10 and at default scaling on Windows 11. The separate input recorder also confirmed both fixes at all four scales on Windows 10.
+
+We repeated Start, minimize, restore and Stop ten times per combination, except for 150 cycles on the revised Windows 11 build at 96 DPI. The following samples compare the start of the loop with eight seconds after it ended, at 96 DPI only. The earlier Windows 10 series is included separately because it used a different EXE.
+
+| System and build | Cycles | Handles | GDI objects | USER objects | Private memory (KiB) |
+| --- | ---: | --- | --- | --- | --- |
+| Windows 10, first | 150 | 167 → 168 | 22 → 23 | 24 → 24 | 1,888 → 1,888 |
+| Windows 10, revised | 10 | 173 → 173 | 22 → 23 | 24 → 24 | 1,908 → 1,908 |
+| Windows 11, revised | 150 | 172 → 173 | 36 → 23 | 25 → 24 | 2,056 → 2,060 |
+
+On Windows 11 the revised process had 173 handles at cycles 50, 100 and 150. Private memory at those points was 2,128, 2,064 and 2,064 KiB. We did not observe sustained growth in that short run. This does not establish long-term stability or rule out leaks.
+
+## Final guest check
+
+Both test profiles were restored to their original scaling and verified at 96 DPI. On Windows 11 the revised MinGW build completed an eight-second Shutdown countdown. The external observer received a guest-initiated shutdown event 16.7 seconds after the start input. That interval includes Windows shutting down; it is **not** an estimate of countdown accuracy. Both guests were confirmed off afterwards.
+
 ## Remaining validation
 
 - The [reference study](specification.md#questions-for-the-reference-run-m0) is blocked. Do not infer runtime parity from the matching layout or these tests.
-- The full [desktop and hardware matrix](testing.md#desktop-and-hardware-matrix) remains open: the four scaling levels, prolonged resource checks, successful standby and wake, physical hibernation and resume, and countdown behavior across suspension. Neither guest offered standby. Logoff and reboot were observed only on Windows 11; hibernation and the unsaved-document case only on Windows 10.
+- The full [desktop and hardware matrix](testing.md#desktop-and-hardware-matrix) remains open: extended resource checks, keyboard coverage at each scale, successful standby and wake, physical hibernation and resume, and countdown behavior across suspension. Neither guest offered standby. Logoff and reboot were observed only on Windows 11; hibernation and the unsaved-document case only on Windows 10.
 - Before release, test the exact distribution binary on the target systems, record the running OS revisions and scaling, resolve the license decision and review the [release criteria](testing.md#release-evidence). No release artifact has been approved.

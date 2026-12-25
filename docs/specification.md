@@ -11,14 +11,18 @@ Reference: PcWinTech **1.1.2**. These sources document the interface; they do no
 
 The portable archive identified as version 1.1.2 contains a 32-bit `SimpleShutdownTimer.exe`, file version `1.01.0002`, SHA-256 `10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0`. This identifies a specific sample, not a safety certification.
 
+The archive entry for the EXE is dated 30 July 2009 and lists 49,152 bytes uncompressed. The PE header identifies a 32-bit x86 GUI program. A reference to the Visual Basic 6 runtime (`MSVBVM60.DLL`) suggests the toolchain. The string `Shell_NotifyIconA` suggests a possible notification-area interaction, not proof of one. These are file observations, not a reconstruction of the source.
+
 **Reference run blocked.** In an isolated Windows 11 evaluation guest, Microsoft Defender blocked this executable at launch (Windows error 225). The protection settings were left intact. This is not a determination that the file is malicious. Do not disable protection or add exclusions to reproduce the comparison. Treat the runtime questions below as unanswered. Use the published screenshot and description for now.
+
+A later offline file scan with updated Defender intelligence repeated the detection on the same EXE. A second scanner did not flag the files. See [the dated results](validation.md#offline-reference-check). A negative result from one scanner is not clearance. No runtime comparison was attempted after the block.
 
 ## Prototype choices pending comparison
 
 These choices are **not observations of the original**. Revisit them during M0:
 
-- Minimize to the taskbar. Closing the dialog or pressing Escape cancels the pending run and exits. Stopping keeps the window open and restores the original duration. Each instance owns only its own countdown.
-- Empty fields count as zero. Each field accepts at most two ASCII digits for a valid start; minutes and seconds must be below 60. Reject invalid input instead of truncating or normalizing it.
+- Minimize to the taskbar. Closing the dialog or pressing Escape cancels the pending run and exits. Stopping keeps the window open and restores the original duration. Each instance owns only its own countdown. The second half of a Windows double-click on Stop must not reactivate Start.
+- Empty fields count as zero. Each field accepts at most two ASCII digits for a valid start; minutes and seconds must be below 60. Reject invalid input instead of truncating or normalizing it. A rejected paste leaves the visible value unchanged and prevents starting until that field is edited.
 - Pause elapsed time during system sleep and hibernation to avoid a shutdown immediately on wake. Use strict `HH:MM:SS` and the literal `/sleepnow` as the only CLI forms.
 
 ## Requirements for this project
