@@ -79,6 +79,23 @@ Windows owns cancellation **after** dispatch. The timer did not force the editor
 
 Neither run dispatched on resume. Counting continued, Stop retained the remainder and the process exited within five seconds. An initial setup attempt with an existing idle instance correctly rejected the second command and did not enter the trials. These results do not establish physical sleep or hibernation behavior.
 
+### Physical standby and hibernation
+
+On 25 December 2026 we verified the candidate's SHA-256 on a physical Windows 11 Pro x64 desktop reserved for these tests. It ran without elevation on [Windows 11 26H2](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information), build `26300.10251` (December servicing, not the latest out-of-band build). Windows reported support for S3 and S4, not Modern Standby. No power policy changes were needed.
+
+**OS-1:** An eight-second Sleep timer entered S3. A separate eight-second Hibernate timer entered S4. In both cases the same process returned with zero time and Start available, then exited normally. We checked loss and recovery of connectivity from another machine and matched each transition to Windows Kernel-Power events 42 and 107 and Power-Troubleshooter event 1. The requested and effective states agreed; only S4 recorded hibernation image writes and reads. These were timed dialog actions, not a successful `/sleepnow` test.
+
+**TIME-2, STOP-1:** In four separate trials we armed a 45-second **Sleep** countdown, then requested S3 or S4 from outside the application. We chose Sleep rather than Shutdown to limit the consequences of a failed cancellation. The observer checked the same process and dialog across each transition. Wall and awake times below are seconds since starting the countdown at the first sample after resume, not wake latency. The other columns show displayed seconds remaining.
+
+| State | Resume vs. wall deadline | Wall / awake | Before / after suspension | Before / after Stop |
+| --- | --- | --- | --- | --- |
+| S3 | Before | 15.245 / 6.238 | 44 / 39 | 37 / 37 |
+| S3 | After | 57.092 / 5.942 | 44 / 40 | 37 / 37 |
+| S4 | Before | 37.508 / 6.049 | 44 / 39 | 37 / 37 |
+| S4 | After | 72.610 / 5.860 | 44 / 40 | 37 / 37 |
+
+All four timers continued counting awake time. None dispatched on resume, even when more than 45 seconds had elapsed. Stop restored Start and preserved the remaining time through a second check 1.5 seconds later. Explicit Exit ended each process. The six trials produced six matched power transitions. A fresh check confirmed no remaining test task, test directory or timer process.
+
 ## Reference comparison
 
 The initial launch failed. Later, a separate modified Windows 11 evaluation guest yielded limited standard-account observations for the [identified reference](specification.md#reference-identification). This was not an unmodified environment or a safety clearance. The [comparison and decisions](specification.md#reference-comparison-m0) distinguish setting text and sending window messages from typing, clicking an icon or observing a completed power transition. No additional reference run is required for this baseline.
@@ -204,4 +221,4 @@ At that revision the native test checked for the quit signal on close and Escape
 
 ## Remaining validation
 
-Only the [candidate section](#msvc-candidate-100) applies to these bytes. Neither a supported physical standby/resume cycle nor physical hibernation has been observed. The evaluation guests are not a current, fully serviced Windows 11 installation. Multi-monitor transitions, a full screen-reader session and extended resource use remain unverified. MSAA name checks passed; a separate automation probe also returned generic panes for a standard Windows dialog and is inconclusive. The [release gates](roadmap.md) remain separate from this record.
+Only the [candidate section](#msvc-candidate-100) applies to these bytes. The [physical checks](#physical-standby-and-hibernation) cover one Windows 11 desktop with S3 and S4. They do not establish Modern Standby behavior, successful immediate sleep via `/sleepnow` or compatibility with every firmware configuration. Multi-monitor transitions, a full screen-reader session and extended resource use remain unverified. MSAA name checks passed; a separate automation probe also returned generic panes for a standard Windows dialog and is inconclusive. The [release gates](roadmap.md) remain separate from this record.
