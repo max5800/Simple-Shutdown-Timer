@@ -1,15 +1,15 @@
 # First release: v1.0.0
 
-One target, not a series of intermediate releases. Acceptance applies to the [specified behavior](specification.md), not to unverified details of the original. The [build record](validation.md) separates earlier observations from candidate results.
+One target, not a series of intermediate releases. The [candidate record](validation.md#msvc-candidate-100) identifies the executable and separates its evidence from development builds. [PR #2](https://github.com/max5800/Simple-Shutdown-Timer/pull/2) includes the foundation from [PR #1](https://github.com/max5800/Simple-Shutdown-Timer/pull/1). A passing result here is not a merge or release.
 
-| Work item | Exit criterion | Status in this change |
+| Work item | Exit criterion | Decision on this candidate |
 | --- | --- | --- |
-| M0 · #3 | Identify the reference, compare interactions and explain differences and unknowns. | [Bounded comparison](specification.md#reference-comparison-m0) complete; no claim of identical behavior. |
-| M1 · #4 | MSVC Debug, analysis, Release, imports and sanitizer checks. License decision. | MIT for this implementation. Check the CI jobs on the reviewed commit. |
-| M2 · #5 | Deterministic validation, deadline, Stop, restart and at-most-once dispatch. | Require portable tests and a recording dialog; no live power requests in CI. |
-| M3 · #6 | Compact dialog, keyboard, accessibility, recovery and 100–200% scaling. | Close hides, not cancels. Require Stop, explicit exit and safe fallback checks. |
-| M4 · #7 | Five actions, both CLI modes, OS failures and unsaved work. | Record live transitions separately from simulated API calls. |
-| M5 · #8 | Test the exact x64 EXE on Windows 11 and 10; distinguish hardware gaps. | Require the [matrix](testing.md#desktop-and-hardware-matrix) and independent review. |
-| v1.0.0 · #9 | Audited single EXE, SHA-256, usage, credit, screenshots, support limits and release notes. | [Manual release process](release.md); no automatic tag or publication. |
+| [M0 · #3](https://github.com/max5800/Simple-Shutdown-Timer/issues/3) | Identify the reference, compare interactions and explain differences. | **Accepted for the bounded scope.** [Observed and unknown behavior](specification.md#reference-comparison-m0), including 13 input cases and four command lines. No exact parity or safety claim. |
+| [M1 · #4](https://github.com/max5800/Simple-Shutdown-Timer/issues/4) | Build, analyze, test and inspect dependencies. Decide licensing. | **Passed.** MSVC Debug with analysis, Release with import checks and AddressSanitizer configuration passed. C28159 rationale recorded. MIT for this implementation. |
+| [M2 · #5](https://github.com/max5800/Simple-Shutdown-Timer/issues/5) | Deterministic validation, deadline, Stop, restart and at-most-once dispatch. | **Passed.** Simulated clock, recording adapter, stale-event and rounding regressions; no live power requests in CI. |
+| [M3 · #6](https://github.com/max5800/Simple-Shutdown-Timer/issues/6) | Compact dialog, keyboard, accessible names, recovery and 100–200% scaling. | **Passed the measured checks.** Eight layouts, tab order, Stop, menu, icon recovery, relaunch and explicit exit. Full assistive-technology and mixed-monitor coverage not established. |
+| [M4 · #7](https://github.com/max5800/Simple-Shutdown-Timer/issues/7) | Exercise all five choices, both CLI modes, OS failures and unsaved work. | **Guest integration checked.** Live results and rejection paths are [listed separately](validation.md#live-integration-on-the-candidate). Sleep was unavailable, not successful. |
+| [M5 · #8](https://github.com/max5800/Simple-Shutdown-Timer/issues/8) | Verify the exact x64 EXE on both desktops, review independently and test capable hardware. | **Open.** Independent review and guest checks completed. Confirm a serviced Windows 11 desktop and physical sleep, hibernate and resume on a dedicated machine. Do not equate virtual S4 with standby. |
+| [v1.0.0 · #9](https://github.com/max5800/Simple-Shutdown-Timer/issues/9) | Portable EXE, version, SHA-256, usage, credit, screenshots, support limits and release notes. | **Prepared, not released.** [Draft notes](release-notes.md) and [manual process](release.md). Recheck the integrated commit and exact bytes before any release decision. |
 
-Unintended actions, failed cancellation, duplicate dispatch or an inaccessible running countdown block shipment. Unknown reference details do not override those constraints.
+**Hold public release.** Complete the open [desktop and hardware checks](testing.md#desktop-and-hardware-matrix). An unintended action, failed cancellation, duplicate dispatch or inaccessible countdown blocks shipment. Unknown details of the original do not override those constraints. Merge, tag and publication require explicit maintainer approval.

@@ -19,6 +19,8 @@ Windows CI builds MSVC Debug with static analysis, Release with import inspectio
 | TIME-2: advance a long countdown to just before, at and past expiry; deliver duplicate ticks | Zero requests before the deadline, exactly one at or after it. No real-time wait. |
 | TIME-2: jump the wall clock, change time zone and delay UI ticks | The monotonic deadline remains unchanged. |
 | TIME-1: select a valid field and paste multiple lines, then press Start | Report the rejection. Do not start with the previous value until that field is edited. |
+| TIME-2: start at a rounded-up 2 ms and immediately sample at 1 ms | Keep one second and `99:59:59` unchanged. The deadline must not move. |
+| UI-2: Enter from the closed action list; Enter on Stop; expire with focus on Stop | Focus moves to Stop before locking the list. Enter cancels. On expiry move focus to Hours before disabling Stop. |
 | STOP-1: double-click Stop; also press Stop before dispatch and release after it | Neither the second click nor the late release starts a new countdown. A quick Stop following Start still works. |
 | STOP-1: stop A immediately before expiry, start B with a different action, then deliver A's stale tick | A never fires. Only B's action is recorded, once, at B's deadline. |
 | STOP-1: deliver expiry before Stop, then repeat both events | One request. No false cancellation success. |

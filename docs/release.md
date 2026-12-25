@@ -14,6 +14,12 @@ Release uses the static MSVC runtime (`/MT`). Packaging requires a new output di
 
 **Manual approval required.** Packaging does not tag or publish. Record the commit, size, hash and [test evidence](testing.md#release-evidence) for these exact bytes. Review the EXE, metadata, checksum, release notes, screenshots and outgoing history under [the privacy rules](../AGENTS.md). Scans cannot replace inspection. Recheck the hash against the approved record after transfer. Stop on any uncertainty, failed safety check or mismatch. Obtain explicit approval for the exact release before tagging or uploading anything. Ship only `SimpleShutdownTimer.exe` and `SHA256SUMS` as binary assets.
 
+## Release decision
+
+1. Compare the final commit with the [candidate record](validation.md#msvc-candidate-100), including the workflow, build flags, SDK and compiler. Review both push and pull-request results, including the damaged-checksum negative control. Resolve any changed bytes with a new record and desktop pass, not by editing the expected hash.
+2. Recheck the [milestones](roadmap.md), independent review, open risks and [draft notes](release-notes.md). Use only inspected dialog crops, never a desktop capture. Check the original credit, scope of MIT, support limits and exact unsigned status. Do not describe a checksum as a signature.
+3. Keep the candidate separate from any release. A merge decision is not permission to tag or publish. After approval of the integrated commit and exact files, create the annotated `v1.0.0` tag on that commit and prepare a draft release with the reviewed notes and two files. Download both into a fresh directory, run `-Verify` there from the trusted checkout and compare the SHA-256 with the approved record again before publication. Verify the public download after publication. If it differs, withdraw it and investigate; never silently replace a version.
+
 ## Updating or rolling back
 
 Download to a separate folder from a trusted release. Compare `(Get-FileHash .\SimpleShutdownTimer.exe -Algorithm SHA256).Hash` with the trusted release checksum. A matching checksum alone does not authenticate the publisher. Never bypass Windows protection. Stop any pending countdown and close all instances before replacing the EXE. Keep the previous verified version separately. To roll back, stop and close again, verify the old copy against its own trusted checksum and restore it. Do not start either copy with timer arguments during the switch.

@@ -2,6 +2,83 @@
 
 **Not release approval.** Historical measurements below are tied to the named builds. In particular, closing, Escape, relaunch and Stop changed after the third development build. Do not use the historical outcomes as instructions for the new timer.
 
+## MSVC candidate 1.0.0
+
+**Test identity, not a release checksum.** The application sources are at `13894a76714266b081840a094170f6e2222f7a03`. The [push](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51810629742) and [pull request](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51810635715) produced the same x64 Release hash. Commit `4a6a62dd74b496a3cf16d5fe27545f8195c833dd` only retained the [checked pair](https://github.com/max5800/Simple-Shutdown-Timer/actions/runs/51811096436) temporarily. The validation upload is not part of the normal workflow. The artifact digest, EXE, checksum file and read-only test media were checked separately.
+
+- `SimpleShutdownTimer.exe`, 145,408 bytes, version 1.0.0, MSVC 19.44.35230.0, static runtime. SHA-256 `5e9fefb57beace4f77879f128b4187ee4c4559d6d7845a940cd22c53afcfc149`.
+- Only Windows imports: `SHELL32`, `USER32`, `COMCTL32`, `ADVAPI32`, `POWRPROF`, `KERNEL32` and `api-ms-win-core-realtime-l1-1-1`. No delay imports, PDB reference or overlay. Embedded MIT notice; no Authenticode signature.
+- **TIME-1/2, STOP-1, OS-1:** timer, simulated power adapter and recording dialog suites passed Debug with analysis, Release and AddressSanitizer in both Windows workflows. Linux Debug and Release passed the portable suites. The checked package rejected a deliberately corrupted checksum. MSVC analysis still recommends `InitiateSystemShutdownEx` (C28159). We intentionally use `ExitWindowsEx` for the interactive session without force flags or a second OS countdown. API acceptance is not evidence of completion.
+- **Independent code review:** clipboard shortcuts and activation while the tray menu is open were corrected. A further review identified that starting and stopping within one fractional millisecond could add a displayed second. The new regression failed before the fix. Remaining time is now capped at the requested duration without moving the deadline. The dialog also moves focus before disabling a focused control. The corrective diff was independently rechecked; this was code review, not hardware certification.
+
+### Desktop and single-instance checks
+
+On 25 December 2026 the same EXE ran from read-only media as a standard user without installing a runtime in isolated x64 Windows 10 22H2 (`19045.2006`) and Windows 11 (`26300.9457`) evaluation guests. Both displayed expired evaluation notices. These tests are evidence for these two images, not current support certification. The test tools were separate processes, not linked to the application.
+
+| Scale | Measured window DPI | Outer window, both guests | UI-1/2/3 and recovery |
+| --- | ---: | --- | --- |
+| 100% | 96 | 429 × 107 | Pass |
+| 125% | 120 | 490 × 137 | Pass |
+| 150% | 144 | 612 × 169 | Pass |
+| 200% | 192 | 793 × 215 | Pass |
+
+The 100% dialog crops below exclude the desktop. Windows 10, then Windows 11:
+
+![Windows 10: idle timer with Shutdown selected](dialog-windows-10.png)
+
+![Windows 11: idle timer with Shutdown selected](dialog-windows-11.png)
+
+All eight single-display checks showed the fields, labels, action and button without visible clipping or overlap. The new layout includes an explanation of Close, Stop and Ctrl+Q. MSAA exposed Hours, Minutes, Seconds, Start and Action. Focus began on Hours and Tab followed that order, wrapping to Hours. Each two-hour run stopped at `1:59:59`, stayed fixed and retained the value through minimize, restore, Close and relaunch. Both profiles were returned to 96 DPI and rechecked. This was not a live move between monitors, a full screen-reader test or a UI Automation certification.
+
+**CLI-2:** With two launches in quick succession, one owner survived on each OS. In 24 further hide/relaunch cycles per guest, the second process exited successfully, the same window and owner returned, and a process snapshot with image-path and handle checks found just one live timer. An earlier build had failed an immediate job-count assertion. We reproduced the transient count of two even with the new EXE: the second process handle was already signaled, but the job still counted it. At 250 ms all 48 samples counted one. The original failed observation was not used as a pass.
+
+**UI-3/4:** A separate probe launched a two-hour CLI countdown and verified progress while hidden. A synthetic notification opened the real Windows popup menu. Plain relaunch during the menu restored the running timer. Show, Stop, a simulated `TaskbarCreated` notification and Exit all worked on both desktops. The notification check does not claim an actual Explorer restart.
+
+### Keyboard, cancellation and resources
+
+**TIME-1, CLI-1/2, STOP-1, UI-2/4:** Guest keyboard input and clipboard tests on both systems rejected a zero duration, multi-line Ctrl+V and Shift+Insert, three-digit paste and starting with an old value after a rejected paste. Editing the field allowed a valid start. Enter toggled Start and Stop. Escape left the run intact, Alt+F4 hid it and a plain launch recovered it. A second `01:10:00` or `/sleepnow` returned an error without replacing the active Shutdown countdown. Ctrl+Q ended the active process. `abc`, `00:00:00` and an extra argument all exited with code 2. Stopping a separate nine-second CLI countdown left eight seconds editable, still idle beyond its original deadline on both desktops.
+
+Each EXE was sampled 2.5 seconds after cycles 50, 300 and 550 of a Start/Stop loop at 96 DPI. All three samples on each OS were identical:
+
+| Guest | Process handles | GDI objects | USER objects | Private memory (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Windows 10 | 169 | 21 | 26 | 1,816 |
+| Windows 11 | 167 | 21 | 26 | 1,916 |
+
+These are short stability checks, not a long-term leak or battery-life study. The tray and active-window paths can allocate additional resources.
+
+In separate 12-second samples, process CPU time as a fraction of one logical core was below measurement resolution on Windows 10 in all four states. On Windows 11 it was 0.260% while counting visibly and 0.521% minimized, with no measurable CPU time idle or hidden. These short intervals do not establish zero cost. On each desktop Enter from the action list moved focus to Stop, a second Enter cancelled, and counting continued when minimized or hidden.
+
+**UI-4, Explorer:** An automated attempt to click the rectangle reported for the icon failed on both desktops. Instead, we opened the notification overflow, identified the running timer by its tooltip and clicked the actual icon with guest pointer input. The window returned with Stop and `1:56:15` on Windows 10 and `1:55:57` on Windows 11. These are separate trials, not a pass for the automated locator.
+
+**UI-3, actual shell restart:** On Windows 11 we hid the running timer and restarted Explorer in the isolated session. While Explorer was absent, the tray was unavailable. Starting Explorer from Task Manager produced a different shell process ID and the timer returned without another application launch at `1:47:43`. Clicking Stop restored Start with `1:46:20` editable. A preliminary attempt without a confirmed hidden window or changed shell ID was excluded. Windows 10 received only the simulated restart notification.
+
+### Live integration on the candidate
+
+The following requests came from the tested MSVC executable, not the recorder. Timed actions used eight seconds. We checked the action before starting it and observed the guest from outside. OS transition time is not a measurement of timer accuracy.
+
+| Case | Expected and observed | Scope |
+| --- | --- | --- |
+| OS-1 · Logoff | Windows 11 returned to sign-in. | Guest session |
+| OS-1 · Reboot | Guest-initiated reset followed by a Windows boot and the test user signing in again. | Windows 11 |
+| OS-1 · Shutdown | With the test document closed, both guests reported guest-initiated shutdown and exited. Both were confirmed off. | Windows 10 and 11 |
+| OS-1 · Hibernate | The host recorded `SUSPEND_DISK`. The same disk resumed with the marked console window and the idle timer showing zero. | Windows 10, virtual S4 |
+| CLI-1, OS-1 · Sleep | Both `/sleepnow` and the Sleep countdown reported that sleep was unavailable. The dialog returned to zero after the timed request. No substitute action observed. | Windows 11, failure path only |
+| OS-1 · Unsaved work | Notepad blocked shutdown. Selecting Cancel in Windows returned to the unsaved test text and save prompt. The first attempt captured only the lock screen after the click; the repeat confirmed the text. | Windows 10, not a guarantee about other applications |
+
+Windows owns cancellation **after** dispatch. The timer did not force the editor closed. Save work before starting any timer: not every application blocks shutdown.
+
+### A running countdown across virtual S4
+
+**TIME-2, STOP-1:** Separately from the Hibernate action, an external observer launched a 75-second Shutdown timer on Windows 10. Windows was asked to hibernate independently. In each trial the host recorded `SUSPEND_DISK`, then resumed the same disk. The observer kept the original process handle and checked the same process ID, the visible countdown, wall time and Windows awake time. All values below are seconds from start or displayed seconds remaining, not wake latency.
+
+| Resume relative to original wall deadline | Last before / first after | Wall / awake at first sample after | Last before Stop / editable after Stop | Explicit exit |
+| --- | --- | --- | --- | --- |
+| Before | 70 / 70 | 53.094 / 5.965 | 64 / 64 | Confirmed |
+| After | 70 / 70 | 92.658 / 5.977 | 64 / 64 | Confirmed |
+
+Neither run dispatched on resume. Counting continued, Stop retained the remainder and the process exited within five seconds. An initial setup attempt with an existing idle instance correctly rejected the second command and did not enter the trials. These results do not establish physical sleep or hibernation behavior.
+
 ## Reference comparison
 
 The initial launch failed. Later, a separate modified Windows 11 evaluation guest yielded limited standard-account observations for the [identified reference](specification.md#reference-identification). This was not an unmodified environment or a safety clearance. The [comparison and decisions](specification.md#reference-comparison-m0) distinguish setting text and sending window messages from typing, clicking an icon or observing a completed power transition. No additional reference run is required for this baseline.
@@ -59,7 +136,7 @@ We looked up the EXE hash in existing public records. We did not submit any file
 - The [Windows 7 report, 21 July 2020](https://www.hybrid-analysis.com/sample/10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0/5f16eaa02bb02b22b44b8124) classified the sample as malicious. Both indicators at that severity cite antivirus results rather than two observed malicious actions. Other findings include a reported write into the process's own module. We have not established the cause.
 - The [Windows 10 report, 5 April 2025](https://www.hybrid-analysis.com/sample/10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0/67f1901eed0653ff9300ba80) recorded “no specific threat”. Text extracted from its screenshot includes `MSSTDFMT.DLL` and “registered.” This suggests a possible startup problem, not proof that the main dialog worked. Both reports list zero network connections, but the newer report also includes TLS observations without a clear process attribution. We cannot conclude that the application never connected.
 
-Neither report demonstrates Start, minimize, restore or Stop. We have stronger evidence for the sample's history, but no direct compatibility result and no basis for declaring the detection a false positive.
+Neither report demonstrates Start, minimize, restore or Stop. We have stronger evidence for the sample's history, but those reports provide no direct compatibility result or basis for declaring the detection a false positive.
 
 ## Input safety follow-up (25 December 2026)
 
@@ -127,4 +204,4 @@ At that revision the native test checked for the quit signal on close and Escape
 
 ## Remaining validation
 
-Pin the actual MSVC candidate and repeat the [desktop checks](testing.md#desktop-and-hardware-matrix). Real standby and resume on supported hardware remain distinct from the virtual S4 trials. Do not infer release readiness from a previous build.
+Only the [candidate section](#msvc-candidate-100) applies to these bytes. Neither a supported physical standby/resume cycle nor physical hibernation has been observed. The evaluation guests are not a current, fully serviced Windows 11 installation. Multi-monitor transitions, a full screen-reader session and extended resource use remain unverified. MSAA name checks passed; a separate automation probe also returned generic panes for a standard Windows dialog and is inconclusive. The [release gates](roadmap.md) remain separate from this record.

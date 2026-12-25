@@ -4,7 +4,7 @@ A small Windows timer in honor of Shane Croft's [original Simple Shutdown Timer 
 
 Set hours, minutes and seconds. Choose an action. Press **Start**. Minimize the window and get on with your work. If you change your mind, bring it back and press **Stop**.
 
-That's the whole interaction we want to preserve. The target is a single portable Windows executable with native controls, no installer required and no background service.
+That's the whole interaction we want to preserve. The timer is a single portable Windows executable with native controls, no installer required and no background service.
 
 **Windows x64 candidate, not a release.** This is an independent reimplementation, not affiliated with or endorsed by PcWinTech. It does not include the original program. See the [validation notes](docs/validation.md) for results by build and remaining gaps.
 
@@ -41,6 +41,7 @@ The application is `build/Release/SimpleShutdownTimer.exe`. The executable is th
 - [Architecture](docs/architecture.md) — why C++20 and Win32, and how cancellation works.
 - [Test plan](docs/testing.md) — from simulated time to real Windows power transitions.
 - [Roadmap](docs/roadmap.md) — what must be true before each milestone is complete.
+- [Draft release notes](docs/release-notes.md) — usage, changes and limitations.
 - [Release checks](docs/release.md) — packaging, verification and manual approval.
 
 Read [AGENTS.md](AGENTS.md) before contributing with a coding agent. The [MIT license](LICENSE) covers our work, not the original program or third-party components.

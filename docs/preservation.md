@@ -56,8 +56,12 @@ The surprise came after the test looked finished. Our observer asked the window 
 
 In a Windows 10 guest, an unsaved Notepad document blocked a shutdown requested by the first build. Choosing Cancel in Windows brought the test text back intact. That experiment illustrates where our responsibility changes. Before the deadline, Stop belongs to the timer. After dispatch, the cancellation we observed belonged to Windows. A timer should never claim to have withdrawn a request it no longer controls.
 
-## What still needs testing
+## The last fraction of a second
 
-The next comparison is between the candidate and the [promises we make to its users](testing.md#desktop-and-hardware-matrix). Can someone close the window, lose the tray icon in an Explorer restart, find Stop and cancel before the deadline? Does the same timer come back after sleep on physical hardware? The [test record](validation.md) separates earlier measurements from evidence for the candidate.
+An independent review found a case that a stopwatch would almost certainly miss. Start just after a millisecond boundary. We round the start up, so the timer can never fire early. Press Stop within the same millisecond and we round the observation down. One extra millisecond becomes a whole extra second when displayed. At the maximum duration we could even return an hour field the user could not enter.
+
+The regression failed on the old code. We kept the conservative deadline and capped the displayed remainder at the original duration. A timer can give back the time you have left, but it should not invent more.
+
+On the [MSVC candidate](validation.md#msvc-candidate-100) we also tried to get back to a running timer through the notification area. Clicking coordinates from a shell API failed. Opening the overflow and finding the icon by its tooltip worked on both Windows desktops. A second launch recovered the same owner even while its menu was open. None of that tells us whether an actual laptop will sleep and wake correctly. The [test plan](testing.md#desktop-and-hardware-matrix) keeps that question separate.
 
 Our standard for preservation is that someone can still change their mind about going to bed. A second click should not get the last word.
