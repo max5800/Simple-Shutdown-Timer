@@ -1,0 +1,53 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - config: Debug
+            flags: -DSST_ANALYZE=ON
+          - config: Release
+            flags: -DSST_ANALYZE=OFF
+          - config: RelWithDebInfo
+            flags: -DSST_ASAN=ON
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -A x64 ${{ matrix.flags }}
+      - run: cmake --build build --config ${{ matrix.config }} --parallel
+      - name: Run tests without system actions
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          $tools = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64" | Sort-Object FullName -Descending | Select-Object -First 1
+          $env:PATH = "$($tools.FullName);$env:PATH"
+          ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ('${{ matrix.config }}' -eq 'Release') {
+            $imports = & dumpbin /dependents build\Release\SimpleShutdownTimer.exe
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $dlls = $imports | Where-Object { $_ -match '^\s+[\w.-]+\.dll\s*$' } | ForEach-Object { $_.Trim() }
+            if (!$dlls) { throw 'No imports found' }
+            foreach ($dll in $dlls) {
+              Write-Output $dll
+              if ($dll -notmatch '^(kernel32|user32|shell32|advapi32|powrprof|gdi32|ole32|comctl32|bcrypt|ntdll|api-ms-win-core-realtime-l1-1-1)\.dll$') { throw 'Review unexpected runtime dependency' }
+            }
+            ./scripts/Package.ps1 -BuildDir build -OutputDir dist
+            ./scripts/Package.ps1 -OutputDir dist -Verify
+            # Negative control: reject a damaged checksum in a separate folder.
+            Copy-Item dist negative -Recurse
+            Set-Content negative/SHA256SUMS 'invalid' -Encoding ascii
+            try {
+              ./scripts/Package.ps1 -OutputDir negative -Verify
+              throw 'Damaged checksum was accepted.'
+            } catch {
+              if ($_.Exception.Message -ne 'Invalid SHA256SUMS or checksum mismatch.') { throw }
+            }
+          }
