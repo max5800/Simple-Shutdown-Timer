@@ -1,6 +1,6 @@
 # Prototype validation
 
-These are results for two development builds, **not release approval**. The [original executable did not run](specification.md#reference-identification), so these results describe this project only.
+These are results for two development builds, **not release approval**. The [original executable did not run in our lab](specification.md#reference-identification). Our desktop measurements describe this project only. Third-party reports are identified separately.
 
 ## First desktop build (24 December 2026)
 
@@ -39,6 +39,21 @@ On 25 December 2026 the same original EXE identified in the [specification](spec
 - After verifying the Microsoft signature on the offline update, Defender intelligence changed from `1.437.1.0` to `1.467.164.0` (engine `1.1.26110.10`). Real-time protection remained enabled. A custom scan of the EXE and companion DLL from read-only media recorded a **new** detection event for the EXE, `Trojan:Win32/Pomal!rfn`, distinct from the original launch block.
 - ClamAV 1.5.5 with daily database 28221 reported no detections in the portable archive, its EXE or its companion DLL. Neither scan uploaded a sample.
 - **Decision:** keep the reference blocked. Scanner disagreement does not establish a false positive or prove what the executable would do. No exception was added. Do not run this file for the comparison.
+
+## Historical reference evidence
+
+On 25 December 2026 we checked two captures of the publisher's portable ZIP in the [Internet Archive index](https://web.archive.org/cdx/search/cdx?url=www.pcwintech.com/files/setups/simple_shutdown_timer_setup_v1.1.2.zip&output=json&filter=statuscode:200&collapse=digest). We compared the contents as data, without executing them.
+
+- **30 January 2010:** the EXE matched the current 49,152-byte [reference](specification.md#reference-identification) byte for byte. The readme also matched by SHA-256.
+- **2 February 2013:** the entire ZIP matched the current download byte for byte (SHA-256 `6de65ba88f8dd4c55daaa5f692c5ac774e8fb275fb50b8bb8dc70d5493eb0cdd`). Compared with 2010, the file list added `MSSTDFMT.DLL` without changing the EXE or readme. This argues against a recent replacement of the EXE. It is not a signature or a safety verdict.
+
+We looked up the EXE hash in existing public records. We did not submit any files. The separate installer is not the portable executable.
+
+- [FileScan's reputation lookup](https://www.filescan.io/api/reputation/hash?sha256=10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0) listed zero detections out of nine on 29 March 2020. The [Hybrid Analysis summary](https://www.hybrid-analysis.com/sample/10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0) listed four out of 25 when consulted. The panels and dates differ. These counts are not independent votes or a probability of infection.
+- The [Windows 7 report, 21 July 2020](https://www.hybrid-analysis.com/sample/10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0/5f16eaa02bb02b22b44b8124) classified the sample as malicious. Both indicators at that severity cite antivirus results rather than two observed malicious actions. Other findings include a reported write into the process's own module. We have not established the cause.
+- The [Windows 10 report, 5 April 2025](https://www.hybrid-analysis.com/sample/10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0/67f1901eed0653ff9300ba80) recorded “no specific threat”. Text extracted from its screenshot includes `MSSTDFMT.DLL` and “registered.” This suggests a possible startup problem, not proof that the main dialog worked. Both reports list zero network connections, but the newer report also includes TLS observations without a clear process attribution. We cannot conclude that the application never connected.
+
+Neither report demonstrates Start, minimize, restore or Stop. We have stronger evidence for the sample's history, but no direct compatibility result and no basis for declaring the detection a false positive.
 
 ## Input safety follow-up (25 December 2026)
 

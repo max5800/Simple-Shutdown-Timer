@@ -16,11 +16,13 @@ Our first design test was simple: could someone who remembered that window still
 
 Projects such as [f3decomp](https://f3decomp.com/) can compare compiled machine code a function at a time. Our unit of comparison is a **user action and its observable result**. Our implementation is independent C++20 with a native Win32 dialog. We did not recover the original source code.
 
-We identified the exact portable sample by version and SHA-256. Its file metadata points to a 32-bit Visual Basic 6 application. A reference to `Shell_NotifyIconA` raised an interesting question: did a running timer disappear into the notification area? The presence of that name alone cannot tell us when an icon appeared, what it did or how to bring the window back.
+We identified the exact portable sample by version and SHA-256. Its file metadata points to a 32-bit Visual Basic 6 application. We found `Shell_NotifyIconA` and two menu labels, “Show Window” and “Exit”. That makes a notification-area menu a good hypothesis. It still leaves the important question unanswered: what happened when someone pressed Minimize during a countdown?
 
 There is a good reason that question is still open. In an isolated guest, Defender blocked the original executable at launch. A subsequent file scan using updated definitions flagged the same file. A second scanner did not. We left protection on, kept the executable out of this project and [recorded both results](validation.md#offline-reference-check). We cannot tell from those results whether the file is malicious or the detection is mistaken.
 
-That leaves three different kinds of evidence. Conflating them would make a nearly perfect compatibility score easy to produce and impossible to defend.
+We then compared the download with two archived copies. The ZIP had changed between 2010 and 2013. The timer inside had not. The later package added a companion DLL. That detail matters: text extracted from a public sandbox screenshot mentions that very DLL and registration. A scanner can finish its work even if the program it launched never gets past a startup error. The [archive and sandbox evidence](validation.md#historical-reference-evidence) tells us which bytes survived, not how the timer behaved.
+
+For each feature we separate what the author documented, what we measured and what we chose. Combining those into a compatibility percentage would hide exactly the questions we still need to answer.
 
 | Question | Evidence for the original | What we measured or chose for our version |
 | --- | --- | --- |

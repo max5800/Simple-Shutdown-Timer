@@ -7,11 +7,13 @@ Reference: PcWinTech **1.1.2**. These sources document the interface; they do no
 - The [publisher's screenshot](https://www.pcwintech.com/files/simpleshutdowntimer.png) shows three time fields, **Start**, and an action list in this order: Logoff, Reboot, Shutdown, Hibernate, Sleep. Shutdown is selected in the image.
 - The [publisher's description](https://www.pcwintech.com/simple-shutdown-timer) describes stopping a countdown and two command-line forms: `SimpleShutdownTimer.exe 02:30:00` starts a two-hour, thirty-minute countdown; `SimpleShutdownTimer.exe /sleepnow` requests immediate standby without a countdown or icon. These are reference examples, not instructions to run on a working PC.
 
+A [2016 walkthrough](https://www.computertrends.cz/clanky/nastavte-si-cas-kdy-se-ma-pocitac-vypnout-2-dil/) links to the publisher and describes a non-resizable window, three time fields, the five actions and Start. This corroborates the basic workflow, not the exact EXE version or its minimize behavior.
+
 ## Reference identification
 
 The portable archive identified as version 1.1.2 contains a 32-bit `SimpleShutdownTimer.exe`, file version `1.01.0002`, SHA-256 `10c4daf11fced9b5eb288aeea4cf37d550cf90e179433a47f188e264c8b05dd0`. This identifies a specific sample, not a safety certification.
 
-The archive entry for the EXE is dated 30 July 2009 and lists 49,152 bytes uncompressed. The PE header identifies a 32-bit x86 GUI program. A reference to the Visual Basic 6 runtime (`MSVBVM60.DLL`) suggests the toolchain. The string `Shell_NotifyIconA` suggests a possible notification-area interaction, not proof of one. These are file observations, not a reconstruction of the source.
+The archive entry for the EXE is dated 30 July 2009 and lists 49,152 bytes uncompressed. The PE header identifies a 32-bit x86 GUI program. A reference to the Visual Basic 6 runtime (`MSVBVM60.DLL`) suggests the toolchain. The EXE contains `Shell_NotifyIconA`, a popup menu name and the labels “Show Window” and “Exit”. Together they suggest a notification-area menu. They do not establish which gesture hides the window or whether the countdown continues when hidden. These are file observations, not a reconstruction of the source.
 
 **Reference run blocked.** In an isolated Windows 11 evaluation guest, Microsoft Defender blocked this executable at launch (Windows error 225). The protection settings were left intact. This is not a determination that the file is malicious. Do not disable protection or add exclusions to reproduce the comparison. Treat the runtime questions below as unanswered. Use the published screenshot and description for now.
 
